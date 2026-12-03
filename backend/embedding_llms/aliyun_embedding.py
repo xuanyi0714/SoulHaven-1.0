@@ -21,3 +21,5 @@ class AliyunEm(OpenAICompatibleEmbeddingProvider):
 
     display_name = "Aliyun"
     base_url = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    # 百炼通用文本向量接口每次至多 10 条；让 SDK 拆分上层重建批次。
+    chunk_size = 10

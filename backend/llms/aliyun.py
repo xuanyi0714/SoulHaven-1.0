@@ -19,3 +19,9 @@ class Aliyun(OpenAICompatibleProvider):
 
     display_name = "Aliyun"
     base_url = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+
+    def run(self):
+        """DeepSeek V4 聊天启用 JSON 约束，避免原生工具标记被当作正文。"""
+        model = super().run()
+        model.force_chat_json = self.model.lower().split("/")[-1].startswith("deepseek-v4")
+        return model

@@ -87,7 +87,7 @@ def rebuild_memory(character):
         folder = chromadb_init.get_chroma_client_dir(character.english_name)
         if folder.is_symlink() or folder.resolve().parent != chromadb_init.DATABASE_DIR.resolve() or not folder.is_dir() or not (folder / 'chroma.sqlite3').is_file():
             raise ValueError('角色记忆库不存在，无法重建')
-        original_md, original_json, digest_path = HistoryMemory._get_paths(character.english_name)
+        original_md, original_json, digest_path = HistoryMemory._get_paths(character.english_name, character.session_id)
         role_dir = (llms_main.CHARACTERS_DIR / character.english_name).resolve()
         if role_dir.parent != llms_main.CHARACTERS_DIR.resolve() or not digest_path.is_file() or digest_path.is_symlink() or not digest_path.resolve().is_relative_to(role_dir):
             raise ValueError('角色摘要文件不存在或路径无效，无法安全重建')
@@ -121,7 +121,7 @@ def rebuild_memory(character):
         chunks = {'original': split_original(records, character.opening_line), 'digest': digest_chunks}
         import chromadb
         client = chromadb.PersistentClient(path=str(folder))
-        collections = {name: client.get_collection(name, embedding_function=None) for name in ('digest', 'original')}
+        collections = {name: client.get_collection(chromadb_init.session_collection_name(name, character.session_id), embedding_function=None) for name in ('digest', 'original')}
         snapshots = {name: col.get(include=['embeddings', 'documents', 'metadatas']) for name, col in collections.items()}
         for snapshot in snapshots.values():
             if snapshot['ids'] and any(snapshot.get(key) is None or len(snapshot[key]) != len(snapshot['ids']) for key in ('embeddings', 'documents', 'metadatas')):

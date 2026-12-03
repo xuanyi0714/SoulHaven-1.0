@@ -3,7 +3,7 @@ setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
 cd /d "%~dp0"
 if "%~1"=="--wait-for-server" goto wait_for_server
-title SoulHaven
+title SoulHaven 2.0
 color 07
 
 set "PYTHON=%~dp0backend\.venv\Scripts\python.exe"

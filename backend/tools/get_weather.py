@@ -1,4 +1,6 @@
-"""获取指定城市实时天气的工具。"""
+"""获取指定城市实时天气的工具。
+兼容参数名 character/working 在对话链路中表示 ChatSession；共用配置由所属角色提供。
+"""
 
 import json
 from typing import Any
@@ -6,7 +8,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from backend.chat.outputs import RESPONSE_FORMAT_PARSER
+from backend.chat.outputs import RESPONSE_FORMAT_PARSER, coerce_reply_dict
 from backend.use_tools.run_tool import (
     TOOL_LIMIT_MESSAGE,
     ToolCallLimitError,
@@ -111,7 +113,7 @@ class GetWeatherTool:
         query = urlencode(params)
         request = Request(
             f"{url}?{query}",
-            headers={"User-Agent": "SoulHaven/1.0"},
+            headers={"User-Agent": "SoulHaven/2.0"},
         )
         try:
             with urlopen(request, timeout=REQUEST_TIMEOUT) as response:
@@ -289,7 +291,7 @@ class GetWeatherTool:
             raw_content = str(raw_content or "")
 
         try:
-            parsed = RESPONSE_FORMAT_PARSER.parse(raw_content)
+            parsed = coerce_reply_dict(RESPONSE_FORMAT_PARSER.parse(raw_content))
         except Exception:
             parsed = None
         if not isinstance(parsed, dict):

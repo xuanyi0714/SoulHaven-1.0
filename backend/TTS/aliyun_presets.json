@@ -1,0 +1,311 @@
+{
+  "source": "https://help.aliyun.com/zh/model-studio/qwen-audio-tts-voice-list",
+  "checked_at": "2026-11-15",
+  "scope": "北京地域，支持固定中文试听的系统音色；目录不代表所有百炼模型均可使用。",
+  "models": {
+    "qwen-audio-3.1-tts-flash": [
+      {
+        "voice_id": "longanhuan_v3.1",
+        "name": "龙安欢",
+        "category": "female"
+      },
+      {
+        "voice_id": "longanlingxin_v3.1",
+        "name": "龙安灵心",
+        "category": "female"
+      },
+      {
+        "voice_id": "longanfengyue_v3.1",
+        "name": "龙安风悦",
+        "category": "female"
+      },
+      {
+        "voice_id": "xunanchuan_v3.1",
+        "name": "许南川",
+        "category": "male"
+      },
+      {
+        "voice_id": "yuxiaoyun_v3.1",
+        "name": "于小云",
+        "category": "female"
+      },
+      {
+        "voice_id": "wenhuaizhi_v3.1",
+        "name": "闻怀之",
+        "category": "female"
+      },
+      {
+        "voice_id": "xiaoxingzhi_v3.1",
+        "name": "萧行之",
+        "category": "female"
+      },
+      {
+        "voice_id": "guyunshu_v3.1",
+        "name": "顾云舒",
+        "category": "female"
+      },
+      {
+        "voice_id": "huozhuoshi_v3.1",
+        "name": "霍拙石",
+        "category": "male"
+      },
+      {
+        "voice_id": "yeqinghe_v3.1",
+        "name": "叶清禾",
+        "category": "female"
+      },
+      {
+        "voice_id": "yunhuanhuan_v3.1",
+        "name": "云欢欢",
+        "category": "female"
+      },
+      {
+        "voice_id": "xuxiaoqiao_v3.1",
+        "name": "徐小俏",
+        "category": "female"
+      },
+      {
+        "voice_id": "baianran_v3.1",
+        "name": "白安然",
+        "category": "female"
+      },
+      {
+        "voice_id": "xuyanchu_v3.1",
+        "name": "许言初",
+        "category": "female"
+      },
+      {
+        "voice_id": "yezhiqing_v3.1",
+        "name": "叶知晴",
+        "category": "female"
+      },
+      {
+        "voice_id": "andi_v3.1",
+        "name": "安迪",
+        "category": "male"
+      },
+      {
+        "voice_id": "anyuqing_v3.1",
+        "name": "安语晴",
+        "category": "female"
+      },
+      {
+        "voice_id": "linxiaoling_v3.1",
+        "name": "林小灵",
+        "category": "female"
+      },
+      {
+        "voice_id": "longfeifei_v3.1",
+        "name": "龙菲菲",
+        "category": "female"
+      },
+      {
+        "voice_id": "longjing_v3.1",
+        "name": "龙婧",
+        "category": "female"
+      },
+      {
+        "voice_id": "longqiang_v3.1",
+        "name": "龙嫱",
+        "category": "female"
+      },
+      {
+        "voice_id": "longyan_v3.1",
+        "name": "龙颜",
+        "category": "female"
+      },
+      {
+        "voice_id": "longxiaobai_v3.1",
+        "name": "龙小白",
+        "category": "female"
+      },
+      {
+        "voice_id": "longyue_v3.1",
+        "name": "龙悦",
+        "category": "female"
+      },
+      {
+        "voice_id": "longanyuanfei_v3.1",
+        "name": "龙安元妃",
+        "category": "female"
+      },
+      {
+        "voice_id": "longjielidou_v3.1",
+        "name": "龙杰力豆",
+        "category": "male"
+      },
+      {
+        "voice_id": "longanlingxi_v3.1",
+        "name": "龙安灵希",
+        "category": "female"
+      },
+      {
+        "voice_id": "longhuohuo_v3.1",
+        "name": "龙火火",
+        "category": "male"
+      },
+      {
+        "voice_id": "longyingtao_v3.1",
+        "name": "龙应桃",
+        "category": "female"
+      },
+      {
+        "voice_id": "longanya_v3.1",
+        "name": "龙安雅",
+        "category": "female"
+      },
+      {
+        "voice_id": "longwan_v3.1",
+        "name": "龙婉",
+        "category": "female"
+      },
+      {
+        "voice_id": "longxing_v3.1",
+        "name": "龙星",
+        "category": "female"
+      },
+      {
+        "voice_id": "longhua_v3.1",
+        "name": "龙华",
+        "category": "female"
+      },
+      {
+        "voice_id": "longhan_v3.1",
+        "name": "龙寒",
+        "category": "male"
+      },
+      {
+        "voice_id": "longanzhi_v3.1",
+        "name": "龙安智",
+        "category": "male"
+      },
+      {
+        "voice_id": "longzhe_v3.1",
+        "name": "龙哲",
+        "category": "male"
+      },
+      {
+        "voice_id": "longanyang_v3.1",
+        "name": "龙安洋",
+        "category": "male"
+      },
+      {
+        "voice_id": "libai_v3.1",
+        "name": "李白",
+        "category": "male"
+      },
+      {
+        "voice_id": "longling_v3.1",
+        "name": "龙铃",
+        "category": "female"
+      },
+      {
+        "voice_id": "longniuniu_v3.1",
+        "name": "龙牛牛",
+        "category": "male"
+      },
+      {
+        "voice_id": "longshanshan_v3.1",
+        "name": "龙闪闪",
+        "category": "male"
+      },
+      {
+        "voice_id": "longpaopao_v3.1",
+        "name": "龙泡泡",
+        "category": "female"
+      },
+      {
+        "voice_id": "loongstella_v3.1",
+        "name": "loongstella",
+        "category": "female"
+      },
+      {
+        "voice_id": "longyuan_v3.1",
+        "name": "龙媛",
+        "category": "female"
+      },
+      {
+        "voice_id": "longmiao_v3.1",
+        "name": "龙妙",
+        "category": "female"
+      },
+      {
+        "voice_id": "longsanshu_v3.1",
+        "name": "龙三叔",
+        "category": "male"
+      },
+      {
+        "voice_id": "longanli_v3.1",
+        "name": "龙安莉",
+        "category": "female"
+      },
+      {
+        "voice_id": "longanwen_v3.1",
+        "name": "龙安温",
+        "category": "female"
+      },
+      {
+        "voice_id": "longanlang_v3.1",
+        "name": "龙安朗",
+        "category": "male"
+      },
+      {
+        "voice_id": "longxiaoxia_v3.1",
+        "name": "龙小夏",
+        "category": "female"
+      },
+      {
+        "voice_id": "longanchong_v3.1",
+        "name": "龙安冲",
+        "category": "male"
+      },
+      {
+        "voice_id": "longanyuanfei",
+        "name": "龙安元妃（旧版）",
+        "category": "female"
+      },
+      {
+        "voice_id": "longanlingxi",
+        "name": "龙安灵希（旧版）",
+        "category": "female"
+      },
+      {
+        "voice_id": "longanxiaoxin",
+        "name": "龙安小昕",
+        "category": "female"
+      },
+      {
+        "voice_id": "longanhuan_v3.6",
+        "name": "龙安欢 v3.6",
+        "category": "female"
+      },
+      {
+        "voice_id": "longjielidou_v3.6",
+        "name": "龙杰力豆 v3.6",
+        "category": "male"
+      },
+      {
+        "voice_id": "longpaopao_v3.6",
+        "name": "龙泡泡 v3.6",
+        "category": "female"
+      },
+      {
+        "voice_id": "longhuohuo_v3.6",
+        "name": "龙火火 v3.6",
+        "category": "male"
+      },
+      {
+        "voice_id": "longchuanshu_v3.6",
+        "name": "龙川叔 v3.6",
+        "category": "male"
+      }
+    ],
+    "qwen-audio-3.1-tts-plus": [
+      {
+        "voice_id": "longanlingxin_v3.1",
+        "name": "龙安灵心",
+        "category": "female"
+      }
+    ]
+  }
+}

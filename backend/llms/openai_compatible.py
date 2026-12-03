@@ -8,6 +8,7 @@
 """
 
 from langchain_openai import ChatOpenAI
+from pydantic import Field
 
 
 class ReasoningChatOpenAI(ChatOpenAI):
@@ -17,6 +18,19 @@ class ReasoningChatOpenAI(ChatOpenAI):
     不会进入 additional_kwargs。这里在父类解析完成后补上，供 Character
     统一提取。
     """
+
+    force_chat_json: bool = Field(default=False, exclude=True)
+    native_search_provider: str = Field(default="", exclude=True)
+
+    def _get_request_payload(self, input_, *, stop=None, **kwargs):
+        """为需要兼容的模型约束结构化聊天；纯文本总结保持原有格式。"""
+        payload = super()._get_request_payload(input_, stop=stop, **kwargs)
+        messages = payload.get("messages") or []
+        if self.force_chat_json and messages and messages[0].get("role") == "system" and not any(
+            tool.get("type") == "deepseek_web_search" for tool in payload.get("tools", [])
+        ):
+            payload.setdefault("response_format", {"type": "json_object"})
+        return payload
 
     def _convert_chunk_to_generation_chunk(self, chunk, default_chunk_class, base_generation_info):
         generation = super()._convert_chunk_to_generation_chunk(
@@ -110,7 +124,7 @@ class OpenAICompatibleProvider:
         self,
         model: str,
         api_key: str,
-        temperature: float = 0.8,
+        temperature: float = 0.7,
         base_url: str | None = None,
     ) -> None:
         """保存 OpenAI 兼容接口连接参数。
@@ -118,7 +132,7 @@ class OpenAICompatibleProvider:
         Args:
             model: 模型名称，不能为空。
             api_key: API Key，不能为空。
-            temperature: 生成温度，默认 0.8。
+            temperature: 生成温度，默认 0.7。
             base_url: 可选接口地址；不传时使用子类的 base_url。
 
         Returns:
@@ -164,4 +178,5 @@ class OpenAICompatibleProvider:
             temperature=self.temperature,
             base_url=self.base_url,
             api_key=self.api_key,
+            native_search_provider=self.display_name.lower(),
         )

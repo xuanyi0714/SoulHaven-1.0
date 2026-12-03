@@ -96,3 +96,7 @@ body{isolation:isolate;background:#dfd3e0;padding:0 clamp(18px,4vw,90px) 38px;fo
   .character-portrait strong { overflow-wrap: anywhere; }
   #voiceList { max-height: 40dvh; overflow: auto; }
 }
+.page-header { flex-wrap: wrap; row-gap: 14px; padding-top: 16px; padding-bottom: 16px; }
+.page-shortcuts { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; }
+.page-shortcuts a { padding: 8px 0; }
+@media (max-width: 600px) { .page-header .page-shortcuts { flex-basis: 100%; justify-content: flex-end; } }

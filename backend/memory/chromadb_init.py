@@ -3,7 +3,7 @@
 作用：
 1. 在统一数据库根目录 lingqi_database 下创建角色专属客户端目录；
 2. 使用 chromadb 原生 PersistentClient 建立连接；
-3. 创建 digest 和 original 两个记忆集合，并用 metadata 标明用途；
+3. 创建 digest、original 和 dream 三个会话集合，并用 metadata 标明用途；
 4. 为后续把摘要和原始对话写入向量数据库、实现 RAG 记忆检索做准备。
 
 当前模块只负责初始化数据库和集合，不写入记忆，也不执行向量检索。
@@ -18,6 +18,35 @@ CLIENT_DIR_SUFFIX = "_chromadb_client"  # 每个角色客户端目录的后缀
 DIGEST_COLLECTION_NAME = "digest"  # 摘要记忆集合名
 WORLD_COLLECTION_NAME = "world"
 ORIGINAL_COLLECTION_NAME = "original"  # 原始记忆集合名
+DREAM_COLLECTION_NAME = "dream"
+
+
+def session_collection_name(collection_name, session_id="default"):
+    """唯一的会话集合映射入口；world 永远属于角色。"""
+    from backend.chat.session import validate_session_id
+    validate_session_id(session_id)
+    if collection_name not in {"original", "digest", "dream"}:
+        raise ValueError("仅支持 original、digest 和 dream 会话集合")
+    return collection_name if session_id == "default" else f"{collection_name}{session_id}"
+
+
+def init_session_collections(english_name, session_id="default"):
+    """只在明确新建会话时调用；失败仅清理本次新建集合。"""
+    names = [session_collection_name(name, session_id) for name in ("original", "digest", "dream")]
+    client = create_chroma_client(english_name)
+    existing = {entry.name if hasattr(entry, "name") else str(entry) for entry in client.list_collections()}
+    if existing.intersection(names):
+        raise ValueError("会话记忆集合已存在，未覆盖")
+    created = []
+    try:
+        for name in names:
+            client.create_collection(name=name, embedding_function=None, metadata={"session_id": session_id, "memory_type": name.rstrip("0123456789")})
+            created.append(name)
+    except Exception:
+        for name in reversed(created):
+            client.delete_collection(name)
+        raise
+    return client, names
 
 DIGEST_COLLECTION_METADATA = {  # 摘要集合元数据
     "memory_type": "digest",
@@ -111,7 +140,7 @@ def init_chromadb(character_dir: str | Path) -> dict[str, Any]:
 
     Side Effects:
         - 创建 `lingqi_database/<英文名>_chromadb_client/` 目录；
-        - 在 ChromaDB 中创建或打开 digest、original 两个集合。
+        - 在 ChromaDB 中创建或打开 digest、original、dream 三个会话集合。
     """
     role_dir = Path(character_dir)
     if not role_dir.is_dir():
@@ -128,12 +157,17 @@ def init_chromadb(character_dir: str | Path) -> dict[str, Any]:
         name=ORIGINAL_COLLECTION_NAME,
         metadata=ORIGINAL_COLLECTION_METADATA,
     )
+    dream_collection = client.get_or_create_collection(
+        name=DREAM_COLLECTION_NAME, embedding_function=None,
+        metadata={"session_id": "default", "memory_type": "dream"},
+    )
 
     return {
         "client": client,
         "world": world_collection,
         "digest": digest_collection,
         "original": original_collection,
+        "dream": dream_collection,
     }
 
 def init_world_collection(character_dir: str | Path) -> Any:

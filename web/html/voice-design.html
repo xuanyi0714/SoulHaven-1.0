@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="灵栖声音设计，用文字描绘声音，为故事收藏独特音色。">
+  <title>声音设计 · 灵栖 2.0</title>
+  <link rel="icon" href="/static/pictures/favicon.png">
+  <link rel="stylesheet" href="/static/css/voice-design.css?v=20261114-garden">
+  <script src="/static/js/group-chat.js" defer></script>
+  <link rel="stylesheet" href="/static/voice-design/workflow.css?v=20261115-providers-tuning">
+  <script src="/static/voice-design/app.js?v=20261115-protocols" defer></script>
+  <script src="/static/js/voice-design.js?v=20261115-providers-tuning" defer></script>
+  <script src="/static/voice-design/identity.js?v=20261114-id" defer></script>
+  <link rel="stylesheet" href="/static/voice-design/motion.css?v=20261114-water">
+  <script src="/static/voice-design/scene.js?v=20261114-water" defer></script>
+  <script src="/static/voice-design/motion.js?v=20261114-water" defer></script>
+  <link rel="stylesheet" href="/static/css/navigation.css?v=20261114-flex">
+</head>
+<body>
+  <div class="voice-scene" aria-hidden="true"></div>
+  <header class="voice-navigation site-navigation">
+    <a class="voice-brand site-navigation__brand" href="/" aria-label="灵栖首页">灵栖<span aria-hidden="true">✦</span></a>
+    <nav class="site-navigation__links" aria-label="主导航">
+      <a href="/">首页</a>
+      <a href="/characters.html">角色档案</a>
+      <a href="/chat.html">角色私聊</a>
+      <a href="#group-chat" data-group-chat>角色群聊</a>
+      <a href="/static/html/world.html">世界设定</a>
+      <a href="/static/html/voice-design.html" aria-current="page">声音设计</a>
+    </nav>
+    <a class="voice-navigation__start site-navigation__action" href="/chat.html">立即进入 <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <main class="voice-main">
+    <header class="voice-hero" aria-labelledby="pageTitle">
+      <p class="voice-eyebrow">SOULHAVEN <span aria-hidden="true">✦</span> VOICE ARCHIVE</p>
+      <h1 id="pageTitle">声音设计</h1>
+      <p class="voice-hero__subtitle">给每一个灵魂，收藏一份独特的声音。</p>
+    </header>
+
+    <section class="voice-library" aria-labelledby="libraryTitle">
+      <div class="voice-library__heading">
+        <div><p class="voice-eyebrow">YOUR VOICES</p><div class="voice-library__title"><h2 id="libraryTitle">我的音色</h2><span class="voice-count" id="voiceCount" role="status" aria-live="polite">正在读取</span></div></div>
+        <label class="voice-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span class="visually-hidden">搜索音色名称、风格或描述</span><input id="voiceSearch" type="search" placeholder="寻找一种声音…" maxlength="100" autocomplete="off"></label>
+      </div>
+      <div class="voice-library__toolbar">
+        <div class="voice-filters" role="group" aria-label="按声线筛选">
+          <button type="button" data-filter="all" aria-pressed="true">全部音色</button>
+          <button type="button" data-filter="female" aria-pressed="false">女声</button>
+          <button type="button" data-filter="male" aria-pressed="false">男声</button>
+        </div>
+        <p class="voice-preview-label"><span aria-hidden="true"></span>文字设计 · 声音克隆 · 选择已有声线</p>
+      </div>
+      <div class="voice-grid" id="voiceGrid">
+        <button class="voice-create" type="button" id="openVoiceDesigner">
+          <span class="voice-create__plus" aria-hidden="true">＋</span>
+          <span class="voice-create__title">创建一个新声音</span>
+          <span class="voice-create__hint">先选择服务，再创作或选择已有声线</span>
+          <span class="voice-create__link">开始创作 <span aria-hidden="true">↗</span></span>
+        </button>
+      </div>
+      <div class="voice-empty" id="voiceEmpty" hidden><span aria-hidden="true">⌕</span><h3>还没找到这份声音</h3><p id="voiceEmptyText">创建一个新声音，试听后决定保留或删除。</p><button type="button" id="clearVoiceFilters">查看全部音色</button></div>
+      <noscript><p class="voice-no-script">请启用 JavaScript 以读取音色和打开创建表单。</p></noscript>
+      <p class="voice-library__note" id="voiceLibraryStatus" role="status"><span aria-hidden="true">✧</span> 先听见，再决定是否让它留下。</p>
+    </section>
+    <footer class="voice-footer"><span>SOULHAVEN · VOICE ATELIER</span><span>每一种声音，都有值得被听见的故事 <i aria-hidden="true">✦</i></span></footer>
+  </main>
+
+  <dialog class="voice-dialog voice-dialog--provider" id="voiceProviderDialog" aria-labelledby="voiceProviderTitle">
+    <form class="voice-form" id="voiceProviderForm">
+      <header class="voice-dialog__header"><div><p class="voice-eyebrow">CHOOSE A PROVIDER</p><h2 id="voiceProviderTitle">先选择声音服务</h2><p>确定提供商后，再为声音填写模型与创作方式。</p></div><button class="voice-close" type="button" data-close-dialog aria-label="关闭服务选择">×</button></header>
+      <div class="voice-dialog__body">
+        <label class="voice-field"><span class="voice-field__title">模型提供商</span><select id="voiceProvider"><option value="aliyun">阿里云</option><option value="siliconflow">硅基流动</option><option value="zhipu">智谱</option><option value="volcengine">火山引擎 · 豆包语音</option><option value="deepseek">DeepSeek</option><option value="custom">自定义</option></select></label>
+        <label class="voice-field" id="voiceProtocolField" hidden><span class="voice-field__title">接口协议</span><select id="voiceProtocol" disabled><option value="aliyun">阿里云兼容</option><option value="siliconflow">硅基流动兼容</option><option value="zhipu">智谱兼容</option><option value="volcengine">豆包语音兼容</option><option value="deepseek">DeepSeek TTS 兼容</option></select><span class="voice-field__help">请选择兼容服务文档声明的格式。协议决定路径、鉴权和收发结构；实际模型、音色及权限由所填服务决定。</span></label>
+        <p class="voice-field__help" id="voiceProviderHelp">各家支持的创建方式不同，下一步只显示可用功能。</p>
+        <label class="voice-field" id="voiceBaseUrlField" hidden><span class="voice-field__title">自定义 Base URL</span><input id="voiceBaseUrl" type="url" maxlength="2048" autocomplete="off" placeholder="https://example.com/api/v1/services" disabled><span class="voice-field__help" id="voiceBaseUrlHelp">填写所选协议的服务共同前缀，程序会追加相应接口路径。</span></label>
+        <p class="voice-form__status" id="voiceProviderStatus" role="status"></p>
+      </div>
+      <footer class="voice-dialog__actions"><button type="button" class="voice-button voice-button--quiet" data-close-dialog>取消</button><button type="submit" class="voice-button voice-button--primary">确定</button></footer>
+    </form>
+  </dialog>
+
+  <dialog class="voice-dialog" id="voiceDesigner" aria-labelledby="designerTitle" aria-describedby="designerIntro">
+    <form class="voice-form" id="voiceDesignForm">
+      <header class="voice-dialog__header"><div><p class="voice-eyebrow">CREATE A VOICE</p><h2 id="designerTitle">遇见一种声音</h2><p id="designerIntro">文字设计、声音克隆，或选择已有声线。先试听，再决定留下。</p></div><button class="voice-close" type="button" data-close-dialog aria-label="关闭声音设计">×</button></header>
+      <div class="voice-dialog__body">
+        <div id="voiceCreationFields">
+        <div class="voice-provider-summary"><span id="voiceProviderSummary">阿里云</span><button type="button" id="changeVoiceProvider">更换提供商</button></div>
+        <p class="voice-form__notice" id="voiceCapabilityNotice" hidden></p>
+        <fieldset class="voice-modes voice-creation-step"><legend>获取声音的方式</legend><label><input type="radio" name="method" value="design" checked><span>文字设计<small>描述你想听到的声音</small></span></label><label><input type="radio" name="method" value="clone"><span>声音克隆<small>提取参考音频的声线</small></span></label><label id="voiceExistingMode"><input type="radio" name="method" value="existing"><span>选择已有声线<small>官方声线或账号已有音色</small></span></label></fieldset>
+        <section class="voice-creation-step" style="--step-delay:.12s" aria-label="语音服务配置">
+          <label class="voice-field"><span class="voice-field__title" id="voiceModelLabel">阿里云 TTS 模型</span><input id="voiceModel" name="model" required maxlength="128" value="qwen-audio-3.1-tts-flash" autocomplete="off"><span class="voice-field__help">音色创建和后续合成需要使用同一个模型。</span></label>
+          <label class="voice-field"><span class="voice-field__title" id="voiceApiKeyLabel">阿里云 API Key</span><input id="voiceApiKey" name="api_key" type="password" required maxlength="4096" autocomplete="new-password"><span class="voice-field__help">用于读取声线、创建、试听和删除。连接配置随音色保存在本机，不在页面回显密钥。</span></label>
+        </section>
+        <div class="voice-field voice-creation-step" id="voiceBuiltinFields" hidden>
+          <label class="voice-field" id="voiceExistingLookupField" hidden><span class="voice-field__title">查询账号已有克隆音色 <small>可选</small></span><input id="voiceExistingId" maxlength="256" autocomplete="off" placeholder="填写豆包语音控制台中的完整音色 ID"><span class="voice-field__help">查询账号音色时模型填写 seed-icl-2.0。此处只核对指定 ID，不会创建音色；正式合成后付费音色可能收取槽位费。</span></label>
+          <label class="voice-field__title" for="voicePreset">选择已有声线</label><select id="voicePreset" disabled><option value="">请选择声线</option></select>
+          <button class="voice-button voice-button--quiet" type="button" id="loadExistingVoices">读取 / 刷新已有声线</button>
+          <p class="voice-field__help" id="voicePresetStatus">官方声线按模型展示；填写 API Key 后可读取该账号已有音色。</p>
+          <p class="voice-form__notice">选择已有声线只保存本机使用记录，不重新创建音色，也不需要 ID 前缀。试听可能产生合成费用；“移出我的音色”不会删除账号里的原音色。</p>
+          <fieldset class="voice-tuning" id="voiceTuning" hidden><legend>调成你喜欢的声音 <small>可选</small></legend><p class="voice-field__help">以所选声线为基础调整。试听使用这些设置，保留后在本机保存为调音预设；云端音色 ID 保持原值。</p><div class="voice-tuning__controls" id="voiceTuningControls"></div><button type="button" class="voice-button voice-button--quiet" id="resetVoiceTuning">恢复默认</button></fieldset>
+        </div>
+        <label class="voice-field" id="voiceSpeakerIdField" hidden><span class="voice-field__title">豆包语音空槽位 ID</span><input id="voiceSpeakerId" maxlength="130" autocomplete="off" placeholder="S_ 开头，须为尚未训练的空槽位" disabled><span class="voice-field__help">文字设计必须填写已购买的空槽位。克隆可选；克隆留空会新建后付费音色，首次正式合成收取槽位费。已有音色槽位会被拒绝，避免覆盖。</span></label>
+        <section class="voice-creation-step" style="--step-delay:.24s" aria-label="音色名称与标识">
+        <label class="voice-field" for="voiceName"><span class="voice-field__title">音色名称 <small>为这份声音取个名字</small></span><input id="voiceName" name="name" required maxlength="30" placeholder="例如：雨后晴栀" autocomplete="off"></label>
+        <label class="voice-field"><span class="voice-field__title">声线分类 <small>可选</small></span><select id="voiceCategory" name="category"><option value="unknown">不区分</option><option value="female">女声</option><option value="male">男声</option></select></label>
+        <div class="voice-field" id="voiceIdentityFields">
+          <label class="voice-field__title" for="voicePrefix">音色标识（ID 前缀）</label>
+          <input id="voicePrefix" name="prefix" required minlength="1" maxlength="10" pattern="[A-Za-z0-9]{1,10}" title="请输入 1–10 位英文字母或数字" placeholder="例如：qingzhi01" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="voicePrefixHelp voiceCloudNotice">
+          <p class="voice-field__help" id="voicePrefixHelp">填写 1–10 位英文字母或数字。它会成为云端音色 ID 的一部分；完整 ID 由服务商生成，创建成功后展示，用于绑定和删除。相同前缀可以对应多个音色。</p>
+          <p class="voice-form__notice" id="voiceCloudNotice">点击创建会在此 API Key 对应的阿里云账号/业务空间创建音色，可能产生服务费用。前缀会发送给阿里云，完整 ID 会在创建后展示；选择删除会直接删除云端音色。</p>
+        </div>
+        </section>
+        <div class="voice-field voice-creation-step" id="voiceDescriptionFields" style="--step-delay:.36s">
+          <div class="voice-field__title"><label for="voicePrompt">声音描述</label><span class="voice-character-count" id="promptCount">0 / 500</span></div>
+          <textarea id="voicePrompt" name="voice_prompt" rows="4" required maxlength="500" placeholder="描述声音的年龄感、音色、语气与节奏。例如：温柔自然的年轻女性，声线清透，语速舒缓，像在窗边轻声讲故事。" aria-describedby="promptHelp promptCount"></textarea>
+          <p class="voice-field__help" id="promptHelp">用中文或英文描述，具体一点，更接近你心里的声音。</p>
+          <div class="voice-inspiration"><span>找一点灵感</span><button type="button" data-inspiration="gentle">温柔陪伴</button><button type="button" data-inspiration="steady">沉稳叙事</button><button type="button" data-inspiration="bright">清透明亮</button></div>
+        </div>
+        <div class="voice-field voice-creation-step" id="voiceCloneFields" hidden>
+          <label class="voice-field__title" for="voiceReferenceAudio">参考音频</label>
+          <input id="voiceReferenceAudio" name="audio" type="file" accept=".wav,.mp3,.m4a,audio/wav,audio/mpeg,audio/mp4" disabled aria-describedby="voiceCloneHelp">
+          <p class="voice-field__help" id="voiceCloneHelp">上传你有权使用的清晰单人语音，支持 WAV / MP3 / M4A，最多 10MB。推荐 10–20 秒、至少 16kHz，避免背景音乐与其他人声。</p>
+          <label class="voice-field" id="voiceReferenceTextField" hidden><span class="voice-field__title" id="voiceReferenceTextLabel">参考音频原文</span><textarea id="voiceReferenceText" rows="3" maxlength="2000" disabled placeholder="准确填写上传音频中说出的文字，不是下方的统一试听文字。"></textarea></label>
+        </div>
+        <section class="voice-creation-step" style="--step-delay:.48s"><h3 class="voice-preview-title">统一试听文字</h3><blockquote class="voice-fixed-text" id="voicePreviewText">你好，我是你创建的专属声音</blockquote></section>
+        </div>
+        <section id="voiceCandidatePanel" hidden aria-label="新音色试听">
+          <p class="voice-form__notice" id="voiceCandidateNotice">这份声音已在云端创建。试听后可以保留，或直接删除云端音色。关闭窗口后仍可从列表继续处理。</p>
+          <h3 id="voiceCandidateName"></h3><p class="voice-field__help">完整云端音色 ID</p><code class="voice-cloud-id" id="voiceCandidateId"></code>
+          <blockquote class="voice-fixed-text">你好，我是你创建的专属声音</blockquote>
+          <audio class="voice-audio" id="voiceCandidateAudio" controls preload="metadata" hidden></audio>
+          <button class="voice-button voice-button--quiet" type="button" id="retryVoicePreview">生成 / 重试试听</button>
+          <p class="voice-field__help">点击播放试听后，即可保留这份声音。</p>
+        </section>
+        <p class="voice-form__status" id="voiceDesignStatus" role="status" aria-live="polite"></p>
+      </div>
+      <footer class="voice-dialog__actions" id="voiceCreateActions"><span>从灵感，到一份独特的声音。</span><button type="button" class="voice-button voice-button--quiet" data-close-dialog>取消</button><button type="submit" class="voice-button voice-button--primary" id="submitVoiceCreate">创建并试听 <span aria-hidden="true">✧</span></button></footer>
+      <footer class="voice-dialog__actions" id="voiceCandidateActions" hidden><button type="button" class="voice-button voice-button--danger" id="deleteCandidateVoice">删除云端音色</button><button type="button" class="voice-button voice-button--primary" id="keepCandidateVoice" disabled>保留这个声音</button></footer>
+    </form>
+  </dialog>
+
+  <dialog class="voice-dialog voice-dialog--detail" id="voiceDetail" aria-labelledby="detailVoiceName" aria-describedby="voiceDetailNotice">
+    <div class="voice-detail">
+      <header class="voice-dialog__header"><div><p class="voice-eyebrow">A LITTLE PORTRAIT OF SOUND</p><h2 id="detailVoiceName">声音档案</h2><p id="detailVoiceStyle"></p></div><button class="voice-close" type="button" data-close-dialog aria-label="关闭声音档案">×</button></header>
+      <div class="voice-dialog__body">
+        <p class="voice-form__notice" id="voiceDetailNotice">音色资料与云端 ID</p>
+        <div class="voice-detail__wave" aria-hidden="true"></div>
+        <h3>声音里的性格</h3><p class="voice-detail__description" id="detailVoicePrompt"></p>
+        <h3>完整云端音色 ID</h3><code class="voice-cloud-id" id="detailVoiceId"></code>
+        <h3>统一试听文字</h3><blockquote id="detailPreviewText">你好，我是你创建的专属声音</blockquote>
+        <audio class="voice-audio" id="voiceDetailAudio" controls preload="metadata" hidden></audio>
+        <p class="voice-form__status" id="voiceDetailStatus" role="status"></p>
+      </div>
+      <footer class="voice-dialog__actions"><button type="button" class="voice-button voice-button--danger" id="deleteDetailVoice">删除云端音色</button><button type="button" class="voice-button voice-button--quiet" id="previewDetailVoice">试听 / 重试</button><button type="button" class="voice-button voice-button--primary" id="keepDetailVoice" disabled>保留这个声音</button></footer>
+    </div>
+  </dialog>
+</body>
+</html>

@@ -1,4 +1,4 @@
-"""DeepSeek 及自定义兼容服务的网页搜索和抓取。"""
+"""多服务商独立网页搜索和抓取，供原生联网不足时补充。"""
 
 import json
 import re
@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from http.client import HTTPConnection, HTTPSConnection, HTTPException
 from typing import Any
 from urllib.parse import SplitResult, urlsplit
+from backend.tools.search_providers import provider_request, SEARCH_PROVIDERS
 
 
 _HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
@@ -71,7 +72,9 @@ class WebSearchTool:
 
     @staticmethod
     def available(character: Any) -> bool:
-        return bool(getattr(character, "custom_search", None) or getattr(character, "search_api_key", ""))
+        return bool(getattr(character, "search_enabled", True) and (
+            getattr(character, "custom_search", None) or getattr(character, "search_api_key", "")
+        ))
 
     @staticmethod
     def _post(api_key: str, action: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -100,7 +103,10 @@ class WebSearchTool:
     def _request(self, character: Any, action: str, payload: dict[str, Any]) -> dict[str, Any]:
         config = getattr(character, "custom_search", None)
         if config is None:
-            return self._post(character.search_api_key, action, payload)
+            provider = getattr(character, "search_provider", "deepseek")
+            if provider == "deepseek":
+                return self._post(character.search_api_key, action, payload)
+            return provider_request(provider, character.search_api_key, action, payload)
         parts = config.base_url
         connection_type = HTTPSConnection if parts.scheme == "https" else HTTPConnection
         connection = connection_type(parts.hostname, parts.port, timeout=60)
@@ -146,7 +152,7 @@ class WebSearchTool:
                 "number": number,
                 "title": str(result.get("title") or "")[:300],
                 "url": url,
-                "snippet": str(result.get("summary") or result.get("snippet") or "")[:600],
+                "snippet": str(result.get("summary") or result.get("snippet") or result.get("content") or "")[:600],
             })
         return candidates
 

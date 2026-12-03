@@ -1787,3 +1787,34 @@ body.modal-open {
     display: none;
   }
 }
+
+/* 多会话列表：长名称可换行，保留窄屏抽屉与侧栏折叠行为。 */
+.hidden-action-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 18px; margin-bottom: 16px; border: 1px solid rgba(155,120,189,.2); border-radius: 20px; background: rgba(255,255,255,.64); }
+.hidden-action-card h2 { margin: 0; font-size: 17px; }
+.hidden-action-card p { margin: 0; overflow-wrap: anywhere; }
+.hidden-action-note, .hidden-action-result { font-size: 13px; line-height: 1.8; }
+.hidden-action-card .true-state-entry { width: 100%; min-width: 0; text-align: left; }
+.hidden-action-card .true-state-entry > span { min-width: 0; overflow-wrap: anywhere; }
+.hidden-action-result { white-space: pre-wrap; }
+.reveal-warning-option { display: flex; gap: 8px; align-items: center; margin: 18px 0; font-size: 14px; }
+.reveal-warning-option input { flex: 0 0 auto; }
+.reveal-warning-error { color: #a33c57; overflow-wrap: anywhere; }
+.restore-reveal-warnings { align-self: flex-start; border: 0; background: none; color: inherit; opacity: .72; font: inherit; font-size: 12px; padding: 6px 0; cursor: pointer; text-align: left; }
+.session-list { min-width: 0; }
+button.session-item { width: 100%; border: 0; background: transparent; text-align: left; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; min-width: 0; flex-wrap: wrap; }
+button.session-item:hover { background: var(--hover); }
+button.session-item > span { flex: 1 1 90px; min-width: 0; overflow-wrap: anywhere; }
+button.session-item > small { flex: 0 0 auto; font-size: 11px; opacity: .72; }
+button.session-item:focus-visible { outline: 2px solid #9b78bd; outline-offset: -2px; }
+.session-list-note { padding: 8px 12px; font-size: 12px; color: #8b7c91; overflow-wrap: anywhere; }
+#newSessionDialog { width: min(440px, calc(100vw - 32px)); box-sizing: border-box; }
+#newSessionName { width: 100%; min-width: 0; box-sizing: border-box; }
+.session-transfer-button { margin-top: 10px; }
+.session-transfer-dialog { width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; box-sizing: border-box; }
+.session-transfer-dialog input { width: 100%; min-width: 0; box-sizing: border-box; }
+.session-transfer-dialog input[type="file"] { padding: 12px 6px; white-space: normal; }
+.session-transfer-dialog p { overflow-wrap: anywhere; }
+.session-transfer-dialog .clear-history-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.session-transfer-error { color: #a33c57; }
+.session-transfer-note { font-size: 13px; opacity: .78; }
+.session-transfer-result { white-space: pre-wrap; padding: 12px; border-radius: 12px; background: rgba(155,120,189,.08); }

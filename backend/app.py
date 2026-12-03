@@ -2,7 +2,7 @@
 
 作用：
 1. 创建 Flask 应用；
-2. 启动时由 CharacterRegistry 从 characters 目录恢复角色，按英文名保存在字典中；
+2. 启动时由 CharacterRegistry 从 characters 目录轻量恢复角色资料，按英文名保存在字典中；
 3. 注册 backend.api.routes 中的 API 蓝图；
 4. 托管 web 目录下的前端页面。
 
@@ -14,20 +14,23 @@
 
 启动后打开终端显示的 http://127.0.0.1:5000 即可使用前端。
 创建角色时会写入 characters/<英文名>/description.json。
-启动时会扫描该目录恢复角色资料，并从 history/original/original.json
+启动时只扫描该目录恢复角色资料；打开会话时从 <会话ID>/history/original/original.json
 恢复最近一次总结边界之后的上下文；每轮成功对话都已独立追加到该文件。
 """
 
 import sys
 from pathlib import Path
 
-from flask import Flask
-
 # 兼容直接运行 backend/app.py 的情况，把项目根目录 SoulHaven 加入导入路径。
 PROJECT_ROOT = Path(__file__).resolve().parent.parent  # 项目根目录
 if str(PROJECT_ROOT) not in sys.path:  # 项目根目录
     sys.path.insert(0, str(PROJECT_ROOT))  # 项目根目录
 
+from backend.runtime import configure_runtime_paths
+
+configure_runtime_paths(PROJECT_ROOT)
+
+from flask import Flask
 from backend.api.routes import create_api_blueprint
 from backend.chat.get_character import CharacterRegistry
 

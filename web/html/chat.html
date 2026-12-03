@@ -10,7 +10,13 @@
   <link rel="stylesheet" href="/static/css/chat-theme.css">
   <link rel="stylesheet" href="/static/css/chat-entrance.css">
   <link rel="stylesheet" href="/static/css/role-entrance.css">
-  <link rel="stylesheet" href="/static/css/chat-mobile.css">
+  <link rel="stylesheet" href="/static/css/chat-mobile.css?v=20261115-speech">
+  <link rel="stylesheet" href="/static/file_upload/upload.css">
+  <link rel="stylesheet" href="/static/search/settings.css">
+  <link rel="stylesheet" href="/static/character-creation/fields.css?v=20261115">
+  <link rel="stylesheet" href="/static/speech/playback.css?v=20261115">
+  <link rel="stylesheet" href="/static/world_event/event.css">
+  <link rel="stylesheet" href="/static/phone/phone.css?v=20261117">
   <script>
     document.documentElement.classList.add("welcome-pending");
     setTimeout(function () { document.documentElement.classList.remove("welcome-pending"); }, 8000);
@@ -25,7 +31,7 @@
 <body>
   
 
-  <div class="app" data-view="home">
+  <div class="app" data-view="home" data-channel="down">
     <div class="welcome-backdrop" aria-hidden="true">
       <video class="welcome-wallpaper" data-src="/static/videos/seaside_breeze.mp4?v=cloud-drift" muted loop playsinline preload="none" tabindex="-1" disablepictureinpicture></video>
     </div>
@@ -93,18 +99,20 @@
 
         <section class="view" id="sessionsView" aria-label="角色会话" hidden>
           <button
-            class="primary-button primary-button--muted"
+            class="primary-button"
             id="newSessionButton"
             type="button"
-            disabled
-            title="新建会话维护中，暂不可用"
+            title="从开场白开始一段独立对话"
           >
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 5v14"></path>
               <path d="M5 12h14"></path>
             </svg>
             <span class="button-label">新建会话</span>
-            <span class="button-note">维护中，暂不可用</span>
+          </button>
+          <button class="primary-button session-transfer-button" id="importSessionButton" type="button" title="从导出的 Markdown 恢复为新会话">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>
+            <span class="button-label">导入聊天记录</span>
           </button>
 
           <div class="role-strip">
@@ -114,7 +122,7 @@
 
           <div class="section-heading">会话</div>
 
-          <div class="session-list">
+          <div class="session-list" id="sessionList" aria-label="会话列表">
             <div class="session-item is-active">
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"></path>
@@ -127,6 +135,7 @@
       <footer class="sidebar-footer">
         <a href="#group-chat" data-group-chat title="角色群聊"><span aria-hidden="true">♧</span><span class="sidebar-footer__text">角色群聊</span></a>
         <a href="/static/html/world.html" title="世界设定"><span aria-hidden="true">✧</span><span class="sidebar-footer__text">世界设定</span></a>
+        <a href="/static/html/voice-design.html" title="声音设计"><span aria-hidden="true">♫</span><span class="sidebar-footer__text">声音设计</span></a>
         <a href="/characters.html" title="角色档案"><span aria-hidden="true">◇</span><span class="sidebar-footer__text">角色档案</span></a>
         <a href="/" title="返回灵栖首页"><span aria-hidden="true">⌂</span><span class="sidebar-footer__text">灵栖首页</span></a>
       </footer>
@@ -305,7 +314,7 @@
         <p class="welcome-footnote"><span>SOULHAVEN</span> 风吹过的地方，故事正悄悄生长。</p>
       </div>
 
-      <section class="chat" id="chatView" aria-label="角色聊天" hidden>
+      <section class="chat" id="chatView" data-channel="down" aria-label="角色聊天" hidden>
         <header class="chat-header">
           <div class="chat-header__role">
             <span class="avatar" id="chatAvatar" aria-hidden="true">角</span>
@@ -314,6 +323,16 @@
               <p class="chat-header__meta" id="chatRoleMeta">当前角色</p>
             </div>
           </div>
+          <div class="speech-toolbar" aria-label="语音播放"><button id="speechAutoToggle" type="button" disabled aria-pressed="false" aria-label="自动朗读">自动朗读</button><button id="speechResume" type="button" hidden>继续播放</button><button id="speechStop" type="button" hidden>停止</button><span class="speech-status" id="speechStatus" role="status" aria-live="polite"></span></div>
+          <button class="phone-entry-button" id="phoneEntryButton" type="button" aria-label="打开手机对话">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="2" width="12" height="20" rx="2.5"></rect>
+              <path d="M10 18h4"></path>
+            </svg>
+            <span>手机</span>
+            <span class="phone-entry-badge" id="phoneUnreadBadge" hidden>0</span>
+            <span class="phone-entry-typing" id="phoneEntryTyping" hidden>对方正在输入…</span>
+          </button>
           <button class="chat-mobile-button chat-mobile-more" id="mobileChatMore" type="button" aria-controls="chatHeaderActions" aria-expanded="false">更多</button>
           <div class="chat-header__actions" id="chatHeaderActions">
             <label class="time-switch" title="开启后角色会先进行更充分的内部思考再回答">
@@ -347,7 +366,13 @@
               <input class="time-switch__input" id="segmentedReplyToggle" type="checkbox" aria-label="分段回复">
               <span class="time-switch__track" aria-hidden="true"><span class="time-switch__thumb"></span></span>
             </label>
+            <label class="time-switch" title="允许当前会话使用世界事件生成器">
+              <span class="time-switch__label">世界事件</span>
+              <input class="time-switch__input" id="worldEventToggle" type="checkbox" aria-label="世界事件">
+              <span class="time-switch__track" aria-hidden="true"><span class="time-switch__thumb"></span></span>
+            </label>
             <button class="chat-header__action chat-header__action--summary" id="summarizeButton" type="button" title="总结并压缩当前历史">总结</button>
+            <button class="chat-header__action" id="exportSessionButton" type="button" title="导出当前会话的完整记录、摘要和状态">导出会话</button>
             <button class="chat-header__action clear-history-button" id="clearHistoryButton" type="button">清空记录</button>
             <div class="memory-rebuild-control"><button class="chat-header__action" id="rebuildMemoryButton" type="button">重置记忆库</button><details class="memory-rebuild-help"><summary aria-label="了解重置记忆库">?</summary><span>当你觉得角色总是失忆，也许是记忆库乱了。可以点击此按钮清空记忆库，并根据已有聊天记录和摘要重新放入记忆，以达到清理的效果。</span></details></div>
             <button class="chat-header__action" id="sendInnerVoiceButton" type="button">发送心声</button>
@@ -360,8 +385,72 @@
           <div class="chat-empty" id="chatEmpty">开始和角色聊天吧</div>
         </div>
 
+        <div class="phone-view" id="phoneView" aria-label="手机线上对话">
+          <header class="phone-header" id="phoneHeader">
+            <button class="phone-back-button" id="phoneBackButton" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6"></path>
+              </svg>
+              <span>返回</span>
+              <span class="phone-back-badge" id="offlineUnreadBadge" hidden>0</span>
+            </button>
+            <div class="phone-header__center">
+              <h2 class="phone-header__title" id="phoneTitle">手机对话</h2>
+              <p class="phone-header__status" id="phoneStatus">在一起 · 可当面或手机联系</p>
+            </div>
+            <div class="phone-header__actions">
+              <button class="phone-menu-toggle" id="phoneMenuToggle" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="phoneMenuPanel">···</button>
+              <div class="phone-menu-panel" id="phoneMenuPanel" role="region" aria-label="手机设置" hidden>
+                <div class="phone-menu-section">
+                  <p class="phone-menu-heading">联系状态与距离</p>
+                  <p class="phone-menu-distance-state" id="phoneDistanceState">当前状态：在一起（可当面/手机）</p>
+                  <div class="phone-menu-buttons">
+                    <button class="phone-menu-action" id="phoneDistanceNear" type="button" aria-pressed="true">在一起（可当面/手机）</button>
+                    <button class="phone-menu-action" id="phoneDistanceFar" type="button" aria-pressed="false">已分开（仅手机联系）</button>
+                  </div>
+                </div>
+                <div class="phone-menu-section">
+                  <p class="phone-menu-heading">手机聊天壁纸（仅当前会话）</p>
+                  <div class="phone-menu-buttons">
+                    <button class="phone-menu-action" id="phoneWallpaperPick" type="button">更换壁纸</button>
+                    <button class="phone-menu-action" id="phoneWallpaperReset" type="button" disabled>恢复白底</button>
+                  </div>
+                  <input id="phoneWallpaperInput" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden>
+                </div>
+              </div>
+            </div>
+          </header>
+          <div class="phone-message-list" id="phoneMessageList" aria-live="polite" data-has-wallpaper="false">
+            <div class="history-loader" id="phoneHistoryLoader" hidden>
+              <button type="button" id="loadOlderPhoneMessages">加载更早的手机消息</button>
+              <span id="phoneHistoryStatus" role="status"></span>
+            </div>
+            <div class="phone-chat-empty" id="phoneChatEmpty">还没有手机消息，发一条试试吧</div>
+            <div class="phone-typing-row" id="phoneTypingRow" hidden>
+              <span class="phone-typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span>对方正在输入…</span>
+            </div>
+          </div>
+        </div>
+
         <div class="composer-wrap">
+          <div class="offline-unheard-banner" id="offlineUnheardBanner" role="status" hidden>
+            <span>你们当前并不在一起，当面说话对方听不到哦。</span>
+            <div class="offline-unheard-banner__actions">
+              <button class="offline-unheard-banner__primary" id="offlineSendViaPhone" type="button">改用手机发送</button>
+              <button class="offline-unheard-banner__secondary" id="offlineMarkNear" type="button">我们其实在一起</button>
+              <button class="offline-unheard-banner__close" id="offlineUnheardDismiss" type="button" aria-label="关闭提示">✕</button>
+            </div>
+          </div>
+          <section class="file-upload-region" id="chatAttachments" aria-label="暂存附件" hidden>
+            <div class="file-upload-region__header"><strong id="chatAttachmentCount">附件 0/10</strong><span>发送时读取附件，无法识别的文件会提示并跳过</span></div>
+            <ul class="file-upload-list" id="chatAttachmentList" aria-label="附件列表"></ul>
+            <p class="file-upload-error" id="chatAttachmentError" role="status"></p>
+            <button class="file-upload-retry" id="retryAttachmentList" type="button" hidden>重新加载附件</button>
+          </section>
           <form class="composer" id="chatForm">
+            <button class="file-upload-add" id="addChatFile" type="button" title="添加文件（单个最多 20MB）" aria-label="添加文件" aria-describedby="chatFileHint" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+            <input id="chatFilePicker" type="file" multiple hidden>
             <textarea
               class="composer__input"
               id="chatInput"
@@ -374,8 +463,9 @@
             <button class="send-button" id="sendButton" type="submit">发送</button>
           </form>
           <p class="segmented-reply-status" id="segmentedReplyStatus" role="status" hidden>等待角色说完话哦~</p>
-          <p class="composer-hint">Enter 发送，Shift + Enter 换行</p>
+          <p class="composer-hint" id="chatFileHint">Enter 发送，Shift + Enter 换行 · 粘贴、拖拽或点 + 添加文件，单个最多 20MB</p>
         </div>
+        <div class="file-upload-drop-zone" id="chatFileDropZone" hidden aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M29 7H13a3 3 0 0 0-3 3v28a3 3 0 0 0 3 3h22a3 3 0 0 0 3-3V16L29 7Z"/><path d="M29 7v10h9M24 34V23m-5 5 5-5 5 5"/></svg><strong>松开，添加到当前对话</strong><span>每个会话最多 10 个文件 · 单个最多 20MB</span></div>
 
         <div class="summary-overlay" id="summaryOverlay" role="status" aria-live="polite" aria-label="模型正在总结" hidden>
           <div class="summary-overlay__card">
@@ -400,6 +490,21 @@
         </button>
       </header>
       <div class="right-sidebar__body" id="rightSidebarBody">
+        <section class="hidden-action-card" aria-labelledby="hiddenActionTitle">
+          <p class="mood-eyebrow">A FLEETING GLIMPSE</p>
+          <h2 id="hiddenActionTitle">不经意的一瞬</h2>
+          <p class="hidden-action-note">有些细微的动作，藏在话语之间。</p>
+          <button id="observeHiddenAction" class="true-state-entry" type="button"><span aria-hidden="true">✧</span><span>观察隐藏动作<small>试着捕捉最近一条回复的细微表现</small></span></button>
+          <p id="hiddenActionResult" class="hidden-action-result" role="status">尚未观察。也许会发现什么，也许什么都没看见。</p>
+          <button id="restoreRevealWarnings" class="restore-reveal-warnings" type="button">恢复此角色的查看提醒</button>
+        </section>
+        <section class="hidden-action-card immediate-thought-card" aria-labelledby="immediateThoughtTitle">
+          <p class="mood-eyebrow">A THOUGHT IN THIS MOMENT</p>
+          <h2 id="immediateThoughtTitle">此刻的心里话</h2>
+          <p class="hidden-action-note">刚才那一瞬，TA 心里浮起的念头。</p>
+          <button id="viewImmediateThought" class="true-state-entry" type="button"><span aria-hidden="true">♡</span><span>查看即时心里话<small>最近一条回复中，未说出口的想法</small></span></button>
+          <p id="immediateThoughtResult" class="hidden-action-result" role="status">点击查看 TA 此刻未说出口的念头。</p>
+        </section>
         <section class="role-state-card" aria-live="polite"><span class="mood-flower" aria-hidden="true">❀</span><p class="mood-eyebrow">A LITTLE FEELING</p><h2>此刻的心情</h2><p id="externalMood">平静</p><p id="moodSyncStatus">初始心情</p><div class="mood-meter-label"><label for="externalMoodIntensity">外在心情强度</label><span id="externalMoodIntensityText">50 / 100</span></div><progress id="externalMoodIntensity" max="100" value="50"></progress><p class="mood-footnote">情绪像风，藏在每一句回应里。</p><button id="viewTrueStateButton" class="true-state-entry" type="button"><span aria-hidden="true">☾</span><span>查看角色的真实状态<small>轻轻走近，心底的星光</small></span><span aria-hidden="true">↗</span></button></section>
       </div>
     </aside>
@@ -482,8 +587,8 @@
           </label>
 
           <label class="field">
-            <span class="field__label">模型温度</span>
-            <input class="field__input" id="temperature" name="temperature" type="number" min="0" max="2" step="0.1" value="0.8" required>
+            <span class="field__label">模型温度（选填，默认 0.7）</span>
+            <input class="field__input" id="temperature" name="temperature" type="number" min="0" max="2" step="0.1" value="0.7" placeholder="留空使用 0.7">
           </label>
 
           <label class="field field--wide">
@@ -633,6 +738,11 @@
           </section>
         </div>
 
+        <section class="character-voice" aria-labelledby="characterVoiceTitle">
+          <label class="field" for="characterVoice"><span class="field__label" id="characterVoiceTitle">绑定声音 <small>可选</small></span><select class="field__input" id="characterVoice"><option value="">不绑定声音</option><option value="__create__">＋ 现在创建…</option></select></label>
+          <div class="character-voice__actions"><button type="button" id="refreshCharacterVoices">刷新声音列表</button><a href="/static/html/voice-design.html?create=1" target="_blank" rel="noopener">现在创建 ↗</a></div>
+          <p class="field__hint" id="characterVoiceStatus" role="status">只显示声音设计里已经试听并保留的声音。不绑定也能正常创建和聊天。</p>
+        </section>
         <details class="advanced-section" id="advancedFields">
           <summary class="advanced-section__summary">
             <span class="advanced-section__title">高级</span>
@@ -641,31 +751,37 @@
 
           <div class="advanced-section__body">
             <p class="advanced-hint">以下内容全部可选，填得越完整，角色表现越稳定。</p>
+            <details class="precision-design" id="preciseDesign"><summary>觉得还不够精密？选择精密设计 <span>全部可选</span></summary><p class="field__hint">姓名、英文名、性别和年龄沿用现有资料。下方细分种族、外貌、人格、经历、边界等，可展开感兴趣的部分填写；留空不会阻止创建。</p><p id="precisionStatus" class="field__hint" role="status"></p><div id="precisionFields"></div></details>
 
             <section class="embedding-section" aria-labelledby="searchSectionTitle">
               <div class="embedding-section__header">
                 <div>
                   <h3 class="embedding-section__title" id="searchSectionTitle">智能搜索（可选）</h3>
-                  <p class="embedding-section__intro">允许角色按需搜索网页并阅读相关内容。</p>
+                  <p class="embedding-section__intro">优先使用模型自带联网，必要时用独立搜索补充；搜索 Key 可留空。</p>
                 </div>
                 <label class="embedding-section__enable">
-                  <input id="searchEnabled" type="checkbox">
+                  <input id="searchEnabled" type="checkbox" checked>
                   启用智能搜索
                 </label>
               </div>
               <div class="embedding-section__body" id="searchFields" hidden>
                 <div class="form-grid">
                   <label class="field">
-                    <span class="field__label">搜索服务商</span>
+                    <span class="field__label">补充搜索服务商</span>
                     <select class="field__input" id="searchProvider" disabled>
                       <option value="deepseek">DeepSeek</option>
+                      <option value="aliyun_iqs">阿里云 CleverSee / IQS</option>
+                      <option value="tavily">Tavily</option>
+                      <option value="exa">Exa</option>
+                      <option value="kimi">Kimi</option>
                       <option value="custom">自定义</option>
                     </select>
                   </label>
-                  <label class="field">
-                    <span class="field__label">搜索 API Key</span>
-                    <input class="field__input" id="searchApiKey" type="password" autocomplete="new-password" disabled>
-                  </label>
+                  <div class="field">
+                    <div class="search-key-heading"><label class="field__label" for="searchApiKey">补充搜索 API Key（可选）</label><details class="search-key-help" id="searchKeyHelp"><summary aria-label="了解智能搜索与搜索 Key">?</summary><div class="search-key-help__body"><p>开启后，角色会优先使用当前模型服务商提供的联网搜索。没有这项能力、搜索失败或结果不够时，才调用这里配置的独立搜索工具。</p><p>Key 可以留空，仍可开启智能搜索；但能否搜到内容取决于模型、接口和账号是否支持或已开通联网，不能保证成功。留空时无法使用独立搜索补充，角色会对无法核实的信息保留不确定性。</p><p>这里填写所选搜索服务的 Key，与对话模型 Key 分开。IQS 需要独立开通服务。模型自带搜索使用对话模型的账号，原生联网与补充搜索都可能产生服务商费用。</p></div></details></div>
+                    <input class="field__input" id="searchApiKey" type="password" autocomplete="new-password" placeholder="留空也可启用模型自带联网" aria-describedby="searchKeyHint" disabled>
+                    <span class="field__hint" id="searchKeyHint">只用于模型自带联网不可用或结果不足时的补充搜索。</span>
+                  </div>
                   <label class="field field--wide" id="searchBaseUrlField" hidden>
                     <span class="field__label">搜索 Base URL</span>
                     <input class="field__input" id="searchBaseUrl" type="url" maxlength="2048" placeholder="https://api.deepseek.com/v1/tools" disabled>
@@ -726,6 +842,18 @@
               </label>
 
               <label class="field field--wide">
+                <span class="field__label">角色对用户的基本认识（可选）</span>
+                <textarea class="field__input field__textarea" id="userBasicKnowledge" name="user_basic_knowledge" rows="3" maxlength="3000" placeholder="例如：你知道我叫阿序，是常来店里的老客人，喜欢安静地看书。"></textarea>
+                <span class="field__hint">这些简短认识会常驻角色提示词，作为每段会话开始前已知的背景；各会话共用。</span>
+              </label>
+
+              <label class="field field--wide">
+                <span class="field__label">角色对用户的详细认识（可选）</span>
+                <textarea class="field__input field__textarea" id="userDetailedKnowledge" name="user_detailed_knowledge" rows="6" maxlength="60000" placeholder="可以按标题和段落写下背景、偏好、重要约定与需要记住的细节。"></textarea>
+                <span class="field__hint">需要启用记忆模型，角色才能按需检索相关片段。详细内容不会整段常驻提示词；各会话共用，可在角色档案中修改。</span>
+              </label>
+
+              <label class="field field--wide">
                 <span class="field__label">自由填写的对话示例</span>
                 <textarea class="field__input field__textarea" id="dialogueExamples" name="dialogue_examples" rows="4" maxlength="3000" placeholder="写几段能体现角色口吻的示例对话。"></textarea>
                 <span class="field__hint">会与上面的成对示例一起保存，供角色参考。</span>
@@ -755,9 +883,11 @@
     <form method="dialog">
       <h2 id="reasoningDialogTitle">要展开思考内容吗？</h2>
       <p id="reasoningDialogDescription">模型的思考可能带点“助手味儿”，影响角色沉浸感。提前窥见 TA 的内心，也可能少一点等待回复的期待感。</p>
+      <label class="reveal-warning-option"><input id="revealWarningDismiss" type="checkbox"> 本角色不再提醒</label>
+      <p id="revealWarningError" class="reveal-warning-error" role="alert" hidden></p>
       <div class="clear-history-actions">
         <button value="cancel" autofocus>保持折叠</button>
-        <button value="show">展开思考</button>
+        <button id="confirmReveal" value="show">展开思考</button>
       </div>
     </form>
   </dialog>
@@ -765,8 +895,8 @@
   <dialog class="clear-history-dialog" id="clearHistoryDialog" aria-labelledby="clearHistoryTitle">
     <form id="clearHistoryForm">
       <p class="clear-history-eyebrow">清空聊天记录</p>
-      <h2 id="clearHistoryTitle">清空与当前角色的聊天记录？</h2>
-      <p>这会永久清空该角色的原始对话、总结和记忆库，并重置当前对话上下文；角色开场白会保留。<strong>此操作不可逆。</strong></p>
+      <h2 id="clearHistoryTitle">清空与当前会话的聊天记录？</h2>
+      <p>这会永久清空当前会话的原始对话、总结和对话记忆，并重置当前对话上下文；角色开场白会保留。<strong>此操作不可逆。</strong></p>
       <label for="clearHistoryConfirmation">请输入“我确认要清空聊天记录”后再确认：</label>
       <input id="clearHistoryConfirmation" type="text" autocomplete="off" spellcheck="false" placeholder="我确认要清空聊天记录" required>
       <p id="clearHistoryError" role="status"></p>
@@ -782,11 +912,51 @@
     <div class="create-notice__actions"><button id="cancelCreateNotice" type="button" autofocus>稍后再说</button><button id="acceptCreateNotice" type="button">我了解了，开始创建 <span aria-hidden="true">✦</span></button></div>
   </dialog>
 
-  <dialog class="clear-history-dialog" id="rebuildMemoryDialog" aria-labelledby="rebuildMemoryTitle"><h2 id="rebuildMemoryTitle">重新整理记忆？</h2><p>将清空当前角色的摘要与原始对话向量，再用已有聊天记录和摘要重新生成。聊天记录与摘要文件会保留；过程可能需要一些时间，并产生记忆模型调用费用。</p><p>请保持记忆模型可用；如重建和恢复均失败，记忆库可能不完整，可以根据原始文件重试。</p><div class="clear-history-actions"><button id="cancelRebuildMemory" type="button" autofocus>取消</button><button id="confirmRebuildMemory" type="button">开始重建</button></div></dialog>
+  <dialog class="clear-history-dialog" id="rebuildMemoryDialog" aria-labelledby="rebuildMemoryTitle"><h2 id="rebuildMemoryTitle">重新整理记忆？</h2><p>将清空当前会话的摘要与原始对话向量，再用已有聊天记录和摘要重新生成。聊天记录与摘要文件会保留；过程可能需要一些时间，并产生记忆模型调用费用。</p><p>请保持记忆模型可用；如重建和恢复均失败，记忆库可能不完整，可以根据原始文件重试。</p><div class="clear-history-actions"><button id="cancelRebuildMemory" type="button" autofocus>取消</button><button id="confirmRebuildMemory" type="button">开始重建</button></div></dialog>
+  <dialog class="clear-history-dialog" id="newSessionDialog" aria-labelledby="newSessionTitle">
+    <form id="newSessionForm">
+      <h2 id="newSessionTitle">开启一段新对话</h2>
+      <p>共用角色设定和世界观，从开场白重新开始。聊天记录、心情、好感度和心声各自保留。</p>
+      <label for="newSessionName">给这段对话起个名字</label>
+      <input id="newSessionName" type="text" maxlength="100" required autocomplete="off" placeholder="例如：海边的第一次相遇">
+      <p id="newSessionError" role="status"></p>
+      <div class="clear-history-actions"><button id="cancelNewSession" type="button">取消</button><button id="confirmNewSession" type="submit">创建会话</button></div>
+    </form>
+  </dialog>
+  <dialog class="clear-history-dialog session-transfer-dialog" id="exportSessionDialog" aria-labelledby="exportSessionTitle">
+    <form id="exportSessionForm">
+      <h2 id="exportSessionTitle">收藏这段对话</h2>
+      <p id="exportSessionContext"></p>
+      <p>完整聊天记录、历史摘要和角色状态会保存为一个 Markdown 文件，放入项目的“导出的聊天记录”文件夹。</p>
+      <div id="exportSessionFields"><label for="exportSessionName">给这份记录起个名字</label><input id="exportSessionName" type="text" maxlength="80" required autocomplete="off" placeholder="例如：那天一起听雨"><p class="session-transfer-error" id="exportSessionError" role="alert"></p></div>
+      <p class="session-transfer-result" id="exportSessionResult" role="status" hidden></p>
+      <div class="clear-history-actions"><button id="cancelExportSession" type="button">取消</button><button id="confirmExportSession" type="submit">导出会话</button></div>
+    </form>
+  </dialog>
+  <dialog class="clear-history-dialog session-transfer-dialog" id="importSessionDialog" aria-labelledby="importSessionTitle">
+    <form id="importSessionForm">
+      <h2 id="importSessionTitle">把对话接回来</h2>
+      <p id="importSessionContext"></p>
+      <p>选择一份灵栖导出的 Markdown，完整恢复聊天记录、摘要和状态，并创建一个新会话。原有会话会保留。</p>
+      <label for="importSessionFile">选择聊天记录（.md，最多 64MB）</label><input id="importSessionFile" type="file" accept=".md,text/markdown" required>
+      <p class="session-transfer-note">会话使用这份记录的导出名称；若角色启用了记忆模型，还会重新整理这段对话的记忆，可能需要一些时间并产生调用费用。</p>
+      <p class="session-transfer-error" id="importSessionError" role="alert"></p>
+      <div class="clear-history-actions"><button id="cancelImportSession" type="button">取消</button><button id="confirmImportSession" type="submit">导入为新会话</button></div>
+    </form>
+  </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="/static/js/state-reveal.js" defer></script>
-  <script src="/static/js/app.js" defer></script>
+  <script src="/static/js/session-transfer.js" defer></script>
+  <script src="/static/file_upload/upload.js" defer></script>
+  <script src="/static/file_upload/feedback.js" defer></script>
+  <script src="/static/search/settings.js" defer></script>
+  <script src="/static/character-creation/precision.js?v=20261115" defer></script>
+  <script src="/static/character-creation/create.js?v=20261115-speech" defer></script>
+  <script src="/static/speech/playback.js?v=20261115" defer></script>
+  <script src="/static/world_event/event.js" defer></script>
+  <script src="/static/phone/phone.js?v=20261117" defer></script>
+  <script src="/static/js/app.js?v=20261115-speech" defer></script>
   <script src="/static/js/chat/entrance.js" defer></script>
   <script src="/static/js/chat/role-entrance.js" defer></script>
 </body>

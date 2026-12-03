@@ -1,4 +1,6 @@
-"""工具执行入口。"""
+"""工具执行入口。
+兼容参数名 character/working 在对话链路中表示 ChatSession；共用配置由所属角色提供。
+"""
 
 from dataclasses import dataclass
 from typing import Any
@@ -6,6 +8,7 @@ from typing import Any
 from backend.tools.web_search import WebSearchTool
 from backend.use_tools.run_memory_tool import MEMORY_TOOL_NAMES, run_memory_tool
 from backend.use_tools.run_search_tool import run_search_tool
+from backend.use_tools.run_topic_tool import run_topic_tool
 
 MAX_TOOL_CALLS = 15
 MAX_SEARCH_CALLS = 5
@@ -47,9 +50,15 @@ def run_tool(tool: Any, character: Any, **kwargs: Any) -> Any:
         budget = character._tool_budget
         if budget.remaining_calls <= 0:
             raise ToolCallLimitError(TOOL_LIMIT_MESSAGE)
+        from backend.chat.streaming import stream_events
+        emit = stream_events.get()
+        if emit:
+            emit("tool_call", getattr(tool, "name", "tool"))
         if getattr(tool, "name", "") == WebSearchTool.name:
             return run_search_tool(tool, character, **kwargs)
         budget.remaining_calls -= 1
+        if getattr(tool, "name", "") == "search_topics":
+            return run_topic_tool(tool, character, **kwargs)
         if getattr(tool, "name", "") in MEMORY_TOOL_NAMES:
             return run_memory_tool(tool, character, **kwargs)
         if kwargs:

@@ -28,7 +28,7 @@ class ClaudeOther:
         base_url: str,
         model: str,
         api_key: str,
-        temperature: float = 0.8,
+        temperature: float = 0.7,
     ) -> None:
         """保存 Claude 兼容接口参数。
 
@@ -36,7 +36,7 @@ class ClaudeOther:
             base_url: Anthropic 兼容中转站的根地址，不能为空。
             model: Claude 模型名称，不能为空。
             api_key: 中转站 API Key，不能为空。
-            temperature: 生成温度，默认 0.8。
+            temperature: 生成温度，默认 0.7。
 
         Returns:
             None。

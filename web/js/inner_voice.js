@@ -1,9 +1,10 @@
 (function () {
   'use strict';
+  var sessionId = new URLSearchParams(location.search).get('session_id') || 'default';
   var role = new URLSearchParams(location.search).get('character');
   var status = document.getElementById('voiceStatus'), list = document.getElementById('voiceList'), content = document.getElementById('voiceContent'), metrics = document.getElementById('voiceMetrics');
   if (!role) { status.textContent = '请从角色聊天页面打开心声。'; return; }
-  document.getElementById('backToChat').href = '/chat.html?character=' + encodeURIComponent(role);
+  document.getElementById('backToChat').href = '/chat.html?character=' + encodeURIComponent(role) + '&session_id=' + encodeURIComponent(sessionId);
   document.getElementById('voiceTrueStateLink').href += '?character=' + encodeURIComponent(role);
   var portrait = document.getElementById('characterPortrait');
   portrait.onload = function () { portrait.hidden = false; document.getElementById('portraitFallback').hidden = true; };
@@ -11,7 +12,7 @@
   portrait.src = '/api/characters/' + encodeURIComponent(role) + '/images/calm.png';
   fetch('/api/characters', {cache: 'no-store'}).then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (data) {
     var person = data.characters.find(function (item) { return item.english_name === role; });
-    if (person) { document.getElementById('voiceSubtitle').textContent = '来自「' + person.name + '」的心声 · 将每一份心意，好好珍藏。'; document.title = person.name + '的心声 · 灵栖'; document.getElementById('portraitName').textContent = person.name; portrait.alt = person.name + '的角色形象'; document.getElementById('portraitFallback').textContent = person.name.slice(0, 1); }
+    if (person) { document.getElementById('voiceSubtitle').textContent = '来自「' + person.name + '」的心声 · 将每一份心意，好好珍藏。'; document.title = person.name + '的心声 · 灵栖 2.0'; document.getElementById('portraitName').textContent = person.name; portrait.alt = person.name + '的角色形象'; document.getElementById('portraitFallback').textContent = person.name.slice(0, 1); }
   }).catch(function () {});
   function node(tag, text, cls) { var el = document.createElement(tag); if (text != null) el.textContent = text; if (cls) el.className = cls; return el; }
   function decoratePaper() {
@@ -110,7 +111,7 @@
     content.focus({preventScroll:true});
     if (!touchReading.matches && matchMedia('(max-width:620px)').matches) content.scrollIntoView({behavior:'smooth',block:'start'});
   }
-  fetch('/api/characters/' + encodeURIComponent(role) + '/inner-voices', {cache:'no-store'}).then(function (response) { if (!response.ok) throw new Error(); return response.json(); }).then(function (data) {
+  fetch('/api/characters/' + encodeURIComponent(role) + '/inner-voices?session_id=' + encodeURIComponent(sessionId), {cache:'no-store'}).then(function (response) { if (!response.ok) throw new Error(); return response.json(); }).then(function (data) {
     document.getElementById('voiceCount').textContent = data.voices.length + ' 封';
     status.textContent = data.voices.length ? '按时间珍藏，点击一封慢慢读。' : '信箱还空着。回到聊天中，邀请 TA 写下第一封心声吧。';
     data.voices.forEach(function (voice, index) {

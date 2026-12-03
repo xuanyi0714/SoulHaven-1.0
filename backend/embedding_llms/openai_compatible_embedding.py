@@ -21,6 +21,7 @@ class OpenAICompatibleEmbeddingProvider:
 
     display_name = "OpenAI 兼容"
     base_url = ""
+    chunk_size = 1000
 
     def __init__(
         self,
@@ -69,6 +70,7 @@ class OpenAICompatibleEmbeddingProvider:
             model=self.model,
             api_key=self.api_key,
             base_url=self.base_url,
+            chunk_size=self.chunk_size,
             # 非 OpenAI 官方接口不一定支持 tiktoken 的 token 预处理。
             check_embedding_ctx_length=False,
         )

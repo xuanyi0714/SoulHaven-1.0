@@ -1,17 +1,9 @@
-"""角色注册与创建。
+"""角色注册、共用配置和媒体保存。
 
-作用：
-1. CharacterRegistry 维护英文名到 Character 对象的对应关系；
-2. load_all 在启动时扫描 characters 目录，恢复角色资料和模型配置；
-3. get_character 按英文名查询角色；
-4. add 只把新角色加入内存字典，不重新扫描目录；
-5. create_character 负责创建对象、写入 description.json 和 settings.json，
-   配置了 Embedding 时初始化 ChromaDB 记忆库，并注册到字典；
-6. load_all 会读取 settings.json，并用它恢复角色的模型对象；
-7. load_all 会补建历史归档，并从 original.json 恢复最后一次归档的上下文。
-
-save_character 只负责落盘，不在这里重新加载所有角色，避免覆盖运行时
-对象中的模型对象和聊天记忆。
+启动扫描恢复角色资料、公开配置及无需联网的 TTS 包装对象，不构建
+对话/Embedding 模型、不读取会话历史。
+创建角色时初始化 default 会话及角色共用 world 集合；已有会话在访问时
+由 ChatSession 恢复，模型由 Character.ensure_models 按需构建。
 """
 
 import base64
@@ -32,6 +24,7 @@ from backend.chat.outputs import EMOTIONS
 from backend.embedding_llms.em_main import EmLLM
 from backend.embedding_llms.factory import build_embeddings
 from backend.llms.factory import build_llm
+from backend.TTS.factory import build_tts, normalize_tts_settings
 from backend.llms.llms_main import (
     CHARACTERS_DIR,  # 角色目录
     DESCRIPTION_FILENAME,  # 角色描述文件名
@@ -207,11 +200,16 @@ def save_settings(english_name: str, settings: dict[str, Any]) -> Path:
             saved_data[key].update(deepcopy(value))
         else:
             saved_data[key] = deepcopy(value)
-    saved_data.setdefault("temperature", 0.8)
+    saved_data.setdefault("temperature", 0.7)
+    saved_data.setdefault("search", {"enabled": True, "provider": "", "api_key": ""})
     if not isinstance(saved_data.get("output"), dict):
         saved_data["output"] = {}
     saved_data["output"].setdefault("stream", False)
     saved_data["output"].setdefault("segmented", False)
+    if not isinstance(saved_data.get("reveal_warnings"), dict):
+        saved_data["reveal_warnings"] = {}
+    for key in ("reasoning", "hidden_action", "immediate_thought"):
+        saved_data["reveal_warnings"].setdefault(key, True)
     saved_data.setdefault("embedding", {
         "enabled": False, "provider": "", "model": "", "api_key": "", "base_url": ""
     })
@@ -284,6 +282,11 @@ def load_settings(english_name: str) -> dict[str, Any] | None:
         data["output"] = {}
     data["output"].setdefault("stream", False)
     data["output"].setdefault("segmented", False)
+    if not isinstance(data.get("reveal_warnings"), dict):
+        data["reveal_warnings"] = {}
+    for key in ("reasoning", "hidden_action", "immediate_thought"):
+        data["reveal_warnings"].setdefault(key, True)
+    data.setdefault("temperature", 0.7)
     return data
 
 
@@ -314,28 +317,10 @@ class CharacterRegistry:
 
     @classmethod
     def load_all(cls) -> dict[str, Character]:
-        """扫描 characters 目录，恢复所有角色并原地更新类属性字典。
+        """轻量扫描角色资料和 settings；不加载对话模型、会话或迁移历史。
 
-        每个子文件夹名就是角色英文名；读取文件夹内的 description.json，
-        用其中的资料创建 Character 对象。如果存在 settings.json，还会
-        重建对应的模型对象。文件损坏、缺少目录或英文名非法的角色会被
-        跳过，不会中断整个启动流程。
-
-        Args:
-            无。目录位置由 backend.llms.llms_main.CHARACTERS_DIR（角色目录）决定。
-
-        Returns:
-            CharacterRegistry.characters，即“英文名 -> Character”的字典。
-            返回的是类属性本身，不是副本。
-
-        Side Effects:
-            - 清空并重新填充 cls.characters；
-            - 有合法 settings.json 时，恢复角色的模型对象；
-            - 为角色补建 history/original 和 history/digest，并尝试从
-              original.json 恢复最后一次总结边界之后的 messages；
-            - 配置缺失、损坏或模型构造失败时，该角色仍然加载，但
-              llm 为 None；
-            - 跳过异常角色或配置时会打印警告。
+        无效角色跳过，配置损坏不回显异常正文，防止泄露密钥。
+        返回并原地更新全局注册表。
         """
         loaded: dict[str, Character] = {}
 
@@ -398,28 +383,24 @@ class CharacterRegistry:
                     ) as exc:
                         print(
                             "[SoulHaven] 角色配置读取失败 "
-                            f"{english_name}：{exc}"
+                            f"{english_name}：{type(exc).__name__}"
                         )
 
-                    # 配置合法时重建模型；模型构造失败也不影响角色资料加载。
+                    # 角色列表启动时不构建模型；首次使用时按需恢复。
                     llm = None
-                    if settings:
-                        try:
-                            llm = build_llm(settings)
-                        except Exception as exc:
-                            print(
-                                "[SoulHaven] 角色模型恢复失败 "
-                                f"{english_name}：{exc}"
-                            )
-
                     em_llm = None
-                    embedding = (settings or {}).get("embedding")
-                    if isinstance(embedding, dict) and embedding.get("enabled", False):
-                        try:
-                            em_llm = EmLLM(build_embeddings(embedding))
-                        except Exception:
-                            # 不回显异常详情，避免服务商异常包含密钥。
-                            print(f"[SoulHaven] 角色 Embedding 恢复失败 {english_name}，保留普通聊天")
+
+                    # TTS 构造只保存模型名与 Key，不查询或创建云端音色。
+                    # TTS 配置损坏不妨碍角色列表和文本对话恢复。
+                    tts_llm = None
+                    tts_voice = None
+                    try:
+                        tts_settings = normalize_tts_settings((settings or {}).get("tts"))
+                        tts_llm = build_tts(tts_settings)
+                        if tts_llm is not None:
+                            tts_voice = tts_settings["voice_id"]
+                    except ValueError:
+                        print(f"[SoulHaven] 角色 TTS 配置无效 {english_name}，暂不启用语音")
 
                     character = Character(
                         llm=llm,
@@ -434,6 +415,8 @@ class CharacterRegistry:
                         hometown=data.get("hometown"),
                         current_location=data.get("current_location"),
                         initial_relationship=data.get("initial_relationship"),
+                        user_basic_knowledge=data.get("user_basic_knowledge"),
+                        user_detailed_knowledge=data.get("user_detailed_knowledge"),
                         dialogue_examples=data.get("dialogue_examples"),
                         speaking_style=data.get("speaking_style"),
                         personality_traits=data.get("personality_traits"),
@@ -443,22 +426,12 @@ class CharacterRegistry:
                         stream_output=stream_output_enabled(settings),
                         segmented_reply=segmented_reply_enabled(settings),
                         world_id=data.get("world_id") or "reality",
+                        tts_llm=tts_llm,
+                        tts_voice=tts_voice,
+                        precise_design=data.get("precise_design"),
                     )
 
-                    # 旧角色没有归档时补建；有 original.json 时恢复最后一次
-                    # 总结边界之后的上下文。
-                    try:
-                        HistoryMemory.initialize_character_history(character)
-                        HistoryMemory.load_messages(character)
-                    except Exception as exc:
-                        print(
-                            "[SoulHaven] 角色历史恢复失败 "
-                            f"{english_name}：{exc}"
-                        )
-
                     loaded[english_name] = character
-                    from backend.character.records import folders
-                    folders(CHARACTERS_DIR, english_name)
                 except (
                     OSError,
                     json.JSONDecodeError,
@@ -526,6 +499,9 @@ def create_character(
     brief: str | None = None,
     world_id: str = "reality",
     emotion_videos: dict[str, bytes] | None = None,
+    user_basic_knowledge: str | None = None,
+    user_detailed_knowledge: str | None = None,
+    precise_design: dict[str, Any] | None = None,
 ) -> Character:
     """创建角色、写入 JSON，并注册到 CharacterRegistry。
 
@@ -546,7 +522,7 @@ def create_character(
         speaking_style: 说话风格，字符串，可为 None。
         personality_traits: 重要性格特点，字符串，可为 None。
         opening_line: 开场白，可为 None；为空时使用默认开场白。
-        settings: 运行配置字典，可包含 search；不为 None 时写入 settings.json。API
+        settings: 运行配置字典，可包含 search、tts；不为 None 时写入 settings.json。API
             创建角色时必须传入，否则重启后无法恢复模型。
         em_llm: 可选的已构建 EmLLM 对象，传给 Character 并绑定到其属性。
         embedding_settings: Embedding 配置字典。provider 和 model 都非空
@@ -559,7 +535,7 @@ def create_character(
 
     Returns:
         新建的 Character 对象。该对象已经写入 description.json，可选地写入
-        settings.json，建立 history 归档目录并写入开场白；配置了 Embedding
+        settings.json，建立 default 会话归档并写入开场白；配置了 Embedding
         时还会建立 ChromaDB 记忆库，最后加入 CharacterRegistry.characters。
 
     Raises:
@@ -604,6 +580,9 @@ def create_character(
     ):
         em_llm = EmLLM(build_embeddings(embedding_settings))
 
+    tts_settings = normalize_tts_settings((settings or {}).get("tts"))
+    tts_llm = build_tts(tts_settings)
+
     character = Character(
         llm=llm,
         name=name,
@@ -617,6 +596,8 @@ def create_character(
         hometown=hometown,
         current_location=current_location,
         initial_relationship=initial_relationship,
+        user_basic_knowledge=user_basic_knowledge,
+        user_detailed_knowledge=user_detailed_knowledge,
         dialogue_examples=dialogue_examples,
         speaking_style=speaking_style,
         personality_traits=personality_traits,
@@ -626,16 +607,15 @@ def create_character(
         stream_output=stream_output_enabled(settings),
         segmented_reply=segmented_reply_enabled(settings),
         world_id=world_id,
+        tts_llm=tts_llm,
+        tts_voice=tts_settings.get("voice_id"),
+        precise_design=precise_design,
     )
     character_dir = CHARACTERS_DIR / english_name  # 角色目录
     save_character(character)
 
     try:
         # 图片先保存，避免图片失败时已经初始化记忆库。
-        from backend.character.state import save_state
-        save_state(CHARACTERS_DIR, english_name, character.state)
-        from backend.character.records import folders
-        folders(CHARACTERS_DIR, english_name)
         for emotion, image_bytes in images_to_save.items():
             save_character_image(english_name, prepare_character_image(image_bytes), emotion)
         for emotion, video_bytes in (emotion_videos or {}).items():
@@ -648,30 +628,25 @@ def create_character(
             video_path.write_bytes(video_bytes)
         if settings is not None or embedding_settings is not None:
             saved_settings = dict(settings or {})
+            if "tts" in saved_settings:
+                saved_settings["tts"] = tts_settings
             if embedding_settings is not None:
                 embedding = dict(embedding_settings)
                 embedding.setdefault("enabled", True)
                 saved_settings["embedding"] = embedding
             save_settings(english_name, saved_settings)
-        HistoryMemory.initialize_character_history(character)
+        from backend.chat.session import ChatSession
+        default = ChatSession.create(character, "default", "默认对话")
+        character.sessions["default"] = default
 
         # 所有新角色都有 world 集合；没有记忆模型时保持空集合。
         from backend.memory.chromadb_init import init_world_collection
         init_world_collection(character_dir)
         from backend.memory.world import rebuild_world_for_character
         rebuild_world_for_character(character)
+        from backend.memory.user_knowledge import rebuild_user_knowledge
+        rebuild_user_knowledge(character)
 
-        # 只有用户同时填写了 Embedding 提供商和模型才建立向量记忆库；
-        # 没有配置记忆模型的角色保持原来的纯文本总结记忆方式。
-        if isinstance(embedding_settings, dict) and embedding_settings.get("enabled", True):
-            embedding_provider = str(
-                embedding_settings.get("provider") or ""
-            ).strip()
-            embedding_model = str(
-                embedding_settings.get("model") or ""
-            ).strip()
-            if embedding_provider and embedding_model:
-                init_chromadb(character_dir)
     except Exception:
         # description.json 已写入但图片、配置、历史归档或 ChromaDB 初始化失败，
         # 删除整个角色目录，避免留下“角色存在但记忆库缺失”的半成品。

@@ -2,7 +2,7 @@
 from contextlib import ExitStack
 from typing import Any
 
-from backend.chat.create_world import load_world, save_world_file, WORLD_LOCK
+from backend.world.create_world import load_world, save_world_file, WORLD_LOCK
 from backend.memory.chromadb_init import get_chroma_client_dir, init_world_collection
 
 
@@ -82,6 +82,7 @@ def rebuild_all_worlds(characters: list[Any], edited_id: str, edited_world: dict
         prepared = []
         skipped = []
         for character in ordered:
+            character.ensure_models()
             world = edited_world if character.world_id == edited_id else load_world(character.world_id)
             if _texts(world) and character.em_llm is None:
                 from backend.chat.get_character import load_settings
@@ -111,12 +112,8 @@ def rebuild_all_worlds(characters: list[Any], edited_id: str, edited_world: dict
                 raise RuntimeError("世界观保存失败，部分角色的世界观向量恢复失败，请检查并重试") from exc
             raise RuntimeError("世界观保存失败，已恢复原有向量") from exc
         for character in ordered:
-            if character.world_id == edited_id and character.messages and character.messages[0].get("role") == "system":
-                character.messages[0] = {"role": "system", "content": SYSTEM_PROMPT_TEMPLATE.format(
-                    name=character.name, description=format_description(character.description),
-                    world_setting=format_world_setting(character.world_id),
-                    tool_names=format_tool_names(list(character.tools), character.tools),
-                    response_format=RESPONSE_FORMAT_PARSER.get_format_instructions())}
+            if character.world_id == edited_id:
+                character.refresh_system_prompt()
         return skipped
 
 

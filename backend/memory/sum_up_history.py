@@ -6,7 +6,7 @@
 3. 每轮模型成功回复后，把本轮 user 和 assistant 追加到 original 文件；
 4. 总结时不再批量归档将被删除的消息，只把摘要写入 digest.md，并单独
    不向 original 文件或 original 集合写入摘要；
-5. 启动时从 original.json 找到最后一次总结边界并恢复上下文；
+5. 打开会话时从 original.json 找到最后一次总结边界并恢复上下文；
 6. 清空原消息列表，只保留 system 和一条摘要 user。
 
 original.json 采用 JSON Lines：每个字典占一行，只追加，不覆盖。
@@ -17,7 +17,8 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any
 
-from backend.llms.llms_main import CHARACTERS_DIR, Character  # 角色目录、角色类
+from backend.llms.llms_main import CHARACTERS_DIR
+from backend.chat.session import ChatSession
 
 
 class HistoryMemory:
@@ -44,7 +45,7 @@ class HistoryMemory:
     )
 
     @classmethod
-    def _get_dirs(cls, english_name: str) -> tuple[Path, Path]:
+    def _get_dirs(cls, english_name: str, session_id: str = "default") -> tuple[Path, Path]:
         """返回角色历史目录下的 original 和 digest 目录。
 
         Args:
@@ -53,14 +54,15 @@ class HistoryMemory:
         Returns:
             (original 目录, digest 目录)。
         """
-        history_dir = CHARACTERS_DIR / english_name / cls.HISTORY_DIR_NAME  # 角色目录 / 历史目录名
+        from backend.chat.session import session_path
+        history_dir = session_path(CHARACTERS_DIR, english_name, session_id) / cls.HISTORY_DIR_NAME  # 角色目录 / 历史目录名
         return (
             history_dir / cls.ORIGINAL_DIR_NAME,  # 原始记录目录名
             history_dir / cls.DIGEST_DIR_NAME,  # 摘要目录名
         )
 
     @classmethod
-    def _get_paths(cls, english_name: str) -> tuple[Path, Path, Path]:
+    def _get_paths(cls, english_name: str, session_id: str = "default") -> tuple[Path, Path, Path]:
         """返回 original.md、original.json 和 digest.md 的路径。
 
         Args:
@@ -69,7 +71,7 @@ class HistoryMemory:
         Returns:
             (original.md 路径, original.json 路径, digest.md 路径)。
         """
-        original_dir, digest_dir = cls._get_dirs(english_name)
+        original_dir, digest_dir = cls._get_dirs(english_name, session_id)
         return (
             original_dir / cls.ORIGINAL_MD_FILENAME,  # 原始 Markdown 文件名
             original_dir / cls.ORIGINAL_JSON_FILENAME,  # 原始 JSON 文件名
@@ -154,11 +156,11 @@ class HistoryMemory:
                 )
 
     @classmethod
-    def initialize_character_history(cls, character: Character) -> None:
-        """创建角色历史目录，并写入开场白。
+    def initialize_character_history(cls, character: ChatSession, *, preserve_existing: bool = False) -> None:
+        """创建会话历史目录，并在需要时写入开场白。
 
         该方法可以重复调用。只有 original.md、original.json 不存在或为空时
-        才写入开场白，因此不会破坏已有归档。
+        才写入开场白。迁移使用 preserve_existing，连已有空文件也逐字保留。
 
         Args:
             character: 要建立历史档案的角色对象。
@@ -171,26 +173,27 @@ class HistoryMemory:
             - original.md、original.json 为空时写入开场白；
             - digest.md 不存在时创建空文件。
         """
-        original_dir, digest_dir = cls._get_dirs(character.english_name)
+        original_dir, digest_dir = cls._get_dirs(character.english_name, character.session_id)
         original_dir.mkdir(parents=True, exist_ok=True)
         digest_dir.mkdir(parents=True, exist_ok=True)
 
         original_md_path, original_json_path, digest_path = cls._get_paths(
-            character.english_name
+            character.english_name, character.session_id
         )
         opening_message = {
             "role": "assistant",
             "content": character.opening_line,
+            "channel": "down",
         }
 
-        if not original_md_path.exists() or original_md_path.stat().st_size == 0:
+        if not original_md_path.exists() or (not preserve_existing and original_md_path.stat().st_size == 0):
             md_text = cls._format_messages([opening_message])
             if md_text:
                 cls._append_text(original_md_path, md_text)
 
         if (
             not original_json_path.exists()
-            or original_json_path.stat().st_size == 0
+            or (not preserve_existing and original_json_path.stat().st_size == 0)
         ):
             cls._append_json_lines(
                 original_json_path,
@@ -203,7 +206,7 @@ class HistoryMemory:
     @classmethod
     def _append_original_messages(
         cls,
-        character: Character,
+        character: ChatSession,
         messages: list[dict[str, Any]],
     ) -> tuple[Path, Path]:
         """把一组 user/assistant 消息追加到 original.md 和 original.json。
@@ -223,7 +226,7 @@ class HistoryMemory:
         """
         cls.initialize_character_history(character)
         original_md_path, original_json_path, _ = cls._get_paths(
-            character.english_name
+            character.english_name, character.session_id
         )
 
         md_text = cls._format_messages(messages)
@@ -234,7 +237,7 @@ class HistoryMemory:
         return original_md_path, original_json_path
 
     @classmethod
-    def archive_latest_round(cls, character: Character) -> tuple[Path, Path]:
+    def archive_latest_round(cls, character: ChatSession) -> tuple[Path, Path]:
         """把 character.messages 最后两条 user + assistant 写入原始归档。
 
         每轮模型成功回复后调用一次。只写最后两条，不重复写开场白或历史
@@ -278,7 +281,7 @@ class HistoryMemory:
             return paths
 
     @classmethod
-    def _write_digest_history(cls, english_name: str, summary: str) -> str:
+    def _write_digest_history(cls, english_name: str, summary: str, session_id: str = "default") -> str:
         """把本轮摘要追加写入 digest.md。
 
         Args:
@@ -296,7 +299,7 @@ class HistoryMemory:
         if not digest_text:
             raise ValueError("摘要不能为空")
 
-        _, _, digest_path = cls._get_paths(english_name)
+        _, _, digest_path = cls._get_paths(english_name, session_id)
         timestamp = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
         heading = f"# {timestamp}{cls.DIGEST_HEADING_SUFFIX}"
         markdown = f"{heading}\n{digest_text}\n"
@@ -306,7 +309,7 @@ class HistoryMemory:
     @classmethod
     def _read_original_records(
         cls,
-        character: Character,
+        character: ChatSession,
     ) -> list[dict[str, Any]] | None:
         """读取并校验 original.json 的全部记录。
 
@@ -317,7 +320,7 @@ class HistoryMemory:
             全部 user/assistant 记录；文件不存在、为空或读取失败时返回 None。
             读取失败会打印警告。
         """
-        _, original_json_path, _ = cls._get_paths(character.english_name)
+        _, original_json_path, _ = cls._get_paths(character.english_name, character.session_id)
         if not original_json_path.is_file():
             return None
 
@@ -347,7 +350,7 @@ class HistoryMemory:
     @classmethod
     def load_display_messages(
         cls,
-        character: Character,
+        character: ChatSession,
     ) -> list[dict[str, Any]] | None:
         """读取用于前端展示的原始聊天记录。
 
@@ -372,7 +375,7 @@ class HistoryMemory:
         ]
 
     @classmethod
-    def load_messages(cls, character: Character) -> bool:
+    def load_messages(cls, character: ChatSession) -> bool:
         """从 original.json 恢复最后一次归档后的上下文。
 
         优先从最后一条 is_summary 标记恢复 system + 摘要 + 后续对话。
@@ -416,7 +419,7 @@ class HistoryMemory:
     def sum_up_history(
         cls,
         messages: list[dict[str, Any]],
-        character: Character,
+        character: ChatSession,
     ) -> str:
         """总结对话，归档 digest 与 JSON 总结标记，并用摘要重置角色消息。
 
@@ -448,15 +451,18 @@ class HistoryMemory:
         if character.llm is None:
             raise ValueError("角色没有可用的模型，无法总结历史")
 
-        # 复制后过滤 system，确保模型看不到、也不会总结系统提示词。
+        # 复制后过滤 system，保留渠道元数据供请求副本渲染，确保模型区分手机与当面经历。
         summary_messages = [
             {
-                "role": message.get("role"),
-                "content": str(message.get("content") or ""),
+                key: message[key]
+                for key in ("role", "content", "channel", "is_summary", "message_type")
+                if key in message
             }
             for message in messages
             if message.get("role") in ("user", "assistant")
         ]
+        for msg in summary_messages:
+            msg["content"] = str(msg.get("content") or "")
         if not summary_messages:
             raise ValueError("没有可总结的 user 或 assistant 消息")
 
@@ -464,6 +470,7 @@ class HistoryMemory:
             {
                 "role": "user",
                 "content": cls.SUMMARY_INSTRUCTION,  # 总结指令
+                "_skip_channel_prefix": True,
             }
         )
 
@@ -477,13 +484,13 @@ class HistoryMemory:
         compressed_rounds = max((len(messages) - 2) // 2, 0)
 
         # 摘要正文只写 digest 文件和集合；JSON 单独保存 summary user。
-        _, digest_dir = cls._get_dirs(character.english_name)
+        _, digest_dir = cls._get_dirs(character.english_name, character.session_id)
         digest_dir.mkdir(parents=True, exist_ok=True)
-        markdown = cls._write_digest_history(character.english_name, summary)
+        markdown = cls._write_digest_history(character.english_name, summary, character.session_id)
 
         # summary user 是持久化记忆边界，必须写入 original.json；
         # original.md 和 original 集合只保存真实 user/assistant 对话轮次。
-        _, original_json_path, _ = cls._get_paths(character.english_name)
+        _, original_json_path, _ = cls._get_paths(character.english_name, character.session_id)
         cls._append_json_lines(
             original_json_path,
             [{"role": "user", "content": summary, "is_summary": True}],

@@ -11,7 +11,7 @@ settings 字典约定：
                 "volcengine" | "zhipu" | "kimi" | "other" |
                 "claude_other",
     "model": "模型名称",
-    "temperature": 0.8,
+    "temperature": 0.7,
     "api_key": "API Key，可为空",
     "base_url": "自定义接口地址，可为空"
 }
@@ -50,8 +50,10 @@ def build_llm(settings: dict[str, Any]):
     api_key = str(settings.get("api_key") or "").strip()
     base_url = str(settings.get("base_url") or "").strip()
 
-    raw_temperature = settings.get("temperature", 0.8)
+    raw_temperature = settings.get("temperature", 0.7)
     try:
+        if isinstance(raw_temperature, bool):
+            raise ValueError("temperature 不能是布尔值")
         temperature = float(raw_temperature)
     except (TypeError, ValueError) as exc:
         raise ValueError("temperature 必须是数字") from exc

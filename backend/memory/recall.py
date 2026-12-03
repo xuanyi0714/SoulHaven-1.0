@@ -4,6 +4,7 @@ import math
 import random
 from typing import Any
 
+from backend.memory.chromadb_init import session_collection_name
 from backend.memory.chromadb_init import get_chroma_client_dir
 
 RECALL_LIMITS = {"digest": 5, "original": 10}
@@ -41,7 +42,7 @@ def query_memory(character: Any, question: str, collection_name: str) -> dict[st
             import chromadb
 
             client = chromadb.PersistentClient(path=str(client_dir))
-            collection = client.get_collection(collection_name, embedding_function=None)
+            collection = client.get_collection(session_collection_name(collection_name, character.session_id), embedding_function=None)
             count = collection.count()
             if count == 0:
                 return {"status": "empty", "message": f"{collection_name} 集合中尚无记忆。", "records": []}

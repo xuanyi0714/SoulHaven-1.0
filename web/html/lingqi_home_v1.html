@@ -4,7 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="description" content="灵栖主页">
-        <title>灵栖</title>
+        <title>灵栖 2.0</title>
         <link rel="stylesheet" href="/static/css/home.css">
         <link rel="stylesheet" href="/static/css/home-motion.css">
         <link rel="stylesheet" href="/static/css/home-entrance.css">
@@ -21,6 +21,7 @@
       <link rel="stylesheet" href="/static/css/entrance-skip.css">
   <script src="/static/js/skip-entrance.js" defer></script>
   <script src="/static/js/group-chat.js" defer></script>
+  <link rel="stylesheet" href="/static/css/navigation.css?v=20261114-flex">
 </head>
     <body style="margin:0;">
         <div class="home-backdrop" aria-hidden="true">
@@ -30,24 +31,17 @@
             min-height: 80vh;
             padding-top:18px;
             ">
-            <header class="navigation-bar" id="navigation" data-home-reveal="navigation">
-                <span class="main" style="
-                    font-family:serif;
-                    font-weight:630;
-                    font-size:50px;
-                    margin:0px;
-                    display:inline-block;
-                ">灵栖</span>
-                <span class="main star" style="
-                    position:relative;
-                    bottom:18px;
-                ">✦</span>
-                <a class="entrance active" href="#navigation" title="跳转至首页">首页</a>
-                <a class="entrance" title="跳转至角色档案" href="/lingqi_characters.html">角色档案</a>
-                <a class="entrance" title="与角色单独对话" href="/chat.html">角色私聊</a>
-                <a class="entrance" href="#group-chat" data-group-chat>角色群聊</a>
-                <a class="entrance" title="跳转至世界设定" href="/static/html/world.html">世界设定</a>
-                <a class="entrance" data-home-action title="快速开始聊天" href="/chat.html" style="
+            <header class="navigation-bar site-navigation" id="navigation" data-home-reveal="navigation">
+    <a class="site-navigation__brand" href="/" aria-label="灵栖首页">灵栖<span aria-hidden="true">✦</span></a>
+    <nav class="site-navigation__links" aria-label="主导航">
+      <a class="entrance active" href="#navigation" title="跳转至首页">首页</a>
+      <a class="entrance" title="跳转至角色档案" href="/lingqi_characters.html">角色档案</a>
+      <a class="entrance" title="与角色单独对话" href="/chat.html">角色私聊</a>
+      <a class="entrance" href="#group-chat" data-group-chat>角色群聊</a>
+      <a class="entrance" title="跳转至世界设定" href="/static/html/world.html">世界设定</a>
+      <a class="entrance" title="跳转至声音设计" href="/static/html/voice-design.html">声音设计</a>
+    </nav>
+    <a class="entrance site-navigation__action" data-home-action title="快速开始聊天" href="/chat.html" style="
                     color:rgb(255, 255, 255);
                     background:radial-gradient(
                         ellipse at center,
@@ -58,7 +52,7 @@
                     border-radius:99px;
                     padding:14px 50px;
                 ">立即进入</a>
-            </header>
+  </header>
             <header class="publicity" id="foreword" data-home-reveal="label" style="
                 position:relative;
                 left:170px;

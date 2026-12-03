@@ -1,0 +1,13 @@
+.message--event { justify-content: center; }
+.message--event .message__bubble {
+  max-width: min(76%, 720px);
+  color: #675b70;
+  background: #f5f0f7;
+  border: 1px solid #d9cedf;
+  text-align: center;
+  font-size: .93em;
+  box-shadow: none;
+}
+@media (max-width: 720px) {
+  .message--event .message__bubble { max-width: 90%; }
+}

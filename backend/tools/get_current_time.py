@@ -1,9 +1,11 @@
-"""获取当前时间工具。"""
+"""获取当前时间工具。
+兼容参数名 character/working 在对话链路中表示 ChatSession；共用配置由所属角色提供。
+"""
 
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from backend.chat.outputs import RESPONSE_FORMAT_PARSER
+from backend.chat.outputs import RESPONSE_FORMAT_PARSER, VALID_CHANNELS, coerce_reply_dict, reply_style_reminder_for
 from backend.use_tools.run_tool import (
     TOOL_LIMIT_MESSAGE,
     ToolCallLimitError,
@@ -100,14 +102,19 @@ class GetCurrentTimeTool:
         """
         from backend.chat.streaming import invoke_reply
 
-        messages = character.messages + [{"role": "user", "content": notice}]
+        turn = getattr(character, "_interaction_turn", None)
+        allowed = getattr(turn, "allowed_channels", VALID_CHANNELS)
+        reminder = reply_style_reminder_for(allowed)
+        messages = character.messages + [
+            {"role": "user", "content": notice + "\n" + reminder, "_skip_channel_prefix": True}
+        ]
         model_result = invoke_reply(character, messages) if stream_reply else character.invoke(messages)
         raw_content = model_result.get("content", "")
         if not isinstance(raw_content, str):
             raw_content = str(raw_content or "")
 
         try:
-            parsed = RESPONSE_FORMAT_PARSER.parse(raw_content)
+            parsed = coerce_reply_dict(RESPONSE_FORMAT_PARSER.parse(raw_content))
         except Exception:
             parsed = None
         if not isinstance(parsed, dict):

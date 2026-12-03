@@ -9,8 +9,10 @@
 
 from typing import Any
 
+from backend.memory.chromadb_init import session_collection_name
 from backend.memory.chromadb_init import (
     DIGEST_COLLECTION_NAME,
+    DREAM_COLLECTION_NAME,
     ORIGINAL_COLLECTION_NAME,
     get_chroma_client_dir,
 )
@@ -38,8 +40,8 @@ class ChromadbAppend:
             写入失败时返回 False。所有失败只打印日志，不抛异常。
         """
         try:
-            if collection_name not in (ORIGINAL_COLLECTION_NAME, DIGEST_COLLECTION_NAME):
-                raise ValueError("仅支持 original 和 digest 集合")
+            if collection_name not in (ORIGINAL_COLLECTION_NAME, DIGEST_COLLECTION_NAME, DREAM_COLLECTION_NAME):
+                raise ValueError("仅支持 original、digest 和 dream 集合")
             if getattr(character, "em_llm", None) is None:
                 print("[SoulHaven] Chroma 写入跳过：角色未绑定 EmLLM")
                 return False
@@ -60,7 +62,7 @@ class ChromadbAppend:
                 import chromadb
 
                 client = chromadb.PersistentClient(path=str(client_dir))
-                collection = client.get_collection(collection_name)
+                collection = client.get_collection(session_collection_name(collection_name, character.session_id), embedding_function=None)
                 before_count = collection.count()
 
                 # 字符串是完整的一段文档，只生成一个向量；列表则批量处理。
@@ -73,7 +75,7 @@ class ChromadbAppend:
                     )
 
                 ids = [
-                    f"{'d' if collection_name == DIGEST_COLLECTION_NAME else 'o'}{before_count + index}"
+                    f"{ {'digest': 'd', 'original': 'o', 'dream': 'm'}[collection_name]}{before_count + index}"
                     for index in range(1, len(normalized) + 1)
                 ]
                 collection.upsert(

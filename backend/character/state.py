@@ -10,7 +10,30 @@ from pathlib import Path
 
 from backend.character.affection import calculate_affection, BASE
 from backend.character.feelings import normalize_secondary_feelings
-from backend.chat.outputs import normalize_emotion
+from backend.chat.outputs import DISTANCE_NEAR, VALID_DISTANCES, normalize_emotion
+
+
+def default_interaction():
+    return {"distance": DISTANCE_NEAR, "judged_until": None}
+
+
+def normalize_interaction(data):
+    interaction = default_interaction()
+    if not isinstance(data, dict):
+        return interaction
+    distance = data.get("distance")
+    if isinstance(distance, str) and distance in VALID_DISTANCES:
+        interaction["distance"] = distance
+    cursor = data.get("judged_until")
+    if (
+        isinstance(cursor, dict)
+        and type(cursor.get("index")) is int
+        and cursor["index"] >= 1
+        and isinstance(cursor.get("digest"), str)
+        and re.fullmatch(r"[0-9a-f]{64}", cursor["digest"])
+    ):
+        interaction["judged_until"] = {"index": cursor["index"], "digest": cursor["digest"]}
+    return interaction
 
 
 def default_state():
@@ -19,14 +42,14 @@ def default_state():
         "external_mood": "平静", "external_mood_intensity": "50", "the_choice_of_emotion": "calm",
         "inner_mood": "平静", "inner_mood_intensity": "50", "mood_reason": "尚无互动",
         "attitude_to_user": "尚在了解", "secondary_feelings": [], "updated_at": "",
+        "interaction": default_interaction(),
     }
 
 
-def state_path(root, name):
-    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", name):
-        return None
-    directory = Path(root) / name
-    if not directory.is_dir() or directory.resolve().parent != Path(root).resolve():
+def state_path(root, name, session_id="default"):
+    from backend.chat.session import session_path
+    directory = session_path(root, name, session_id)
+    if not directory.is_dir():
         return None
     return directory / "state.json"
 
@@ -56,11 +79,12 @@ def persistent_state(data):
         state["secondary_feelings"] = feelings
     if "affection_reason" not in data and isinstance(data.get("affection_event_reason"), str):
         state["affection_reason"] = data["affection_event_reason"]
+    state["interaction"] = normalize_interaction(data.get("interaction"))
     return state
 
 
-def load_state(root, name):
-    path = state_path(root, name)
+def load_state(root, name, session_id="default"):
+    path = state_path(root, name, session_id)
     if path and path.is_file():
         try:
             return persistent_state(json.loads(path.read_text(encoding="utf-8")))
@@ -69,8 +93,8 @@ def load_state(root, name):
     return default_state()
 
 
-def save_state(root, name, state):
-    path = state_path(root, name)
+def save_state(root, name, state, session_id="default"):
+    path = state_path(root, name, session_id)
     if not path:
         return
     saved = persistent_state(state)

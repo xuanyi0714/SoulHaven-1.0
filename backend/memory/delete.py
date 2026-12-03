@@ -1,5 +1,7 @@
 """Explicit, confirmed deletion of one character's conversation memories."""
+from copy import deepcopy
 from contextlib import ExitStack
+from backend.character.state import default_interaction, save_state
 from backend.llms import llms_main
 from backend.memory import chromadb_init
 from backend.memory.sum_up_history import HistoryMemory
@@ -22,7 +24,7 @@ def delete_memory(character, confirmation: str) -> None:
     directory = (root / name).resolve()
     if directory.parent != root or not directory.is_dir():
         raise ValueError("角色目录不存在或无效")
-    paths = HistoryMemory._get_paths(name)
+    paths = HistoryMemory._get_paths(name, character.session_id)
     for path in paths:
         if path.is_symlink() or not path.resolve().is_relative_to(directory):
             raise ValueError("历史文件路径无效")
@@ -42,7 +44,7 @@ def delete_memory(character, confirmation: str) -> None:
             for entry in client.list_collections():
                 collection_name = entry.name if hasattr(entry, "name") else str(entry)
                 # 清空聊天只处理对话记忆，不能清除角色绑定的世界观。
-                if collection_name in {chromadb_init.DIGEST_COLLECTION_NAME, chromadb_init.ORIGINAL_COLLECTION_NAME}:
+                if collection_name in {chromadb_init.session_collection_name(name, character.session_id) for name in ("digest", "original")}:
                     collections.append(client.get_collection(collection_name))
         # Verify every file is writable before deleting any database records.
         with ExitStack() as stack:
@@ -63,4 +65,9 @@ def delete_memory(character, confirmation: str) -> None:
                 stream.truncate(0)
                 stream.flush()
         HistoryMemory.initialize_character_history(character)
-        character.messages[:] = [system, {"role": "assistant", "content": character.opening_line}]
+        character.messages[:] = [system, {"role": "assistant", "content": character.opening_line, "channel": "down"}]
+        next_state = deepcopy(character.state)
+        next_state["interaction"] = default_interaction()
+        save_state(llms_main.CHARACTERS_DIR, name, next_state, character.session_id)
+        character.state.clear()
+        character.state.update(next_state)

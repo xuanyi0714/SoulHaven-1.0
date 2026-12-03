@@ -8,15 +8,17 @@ from urllib.parse import quote, urlencode
 
 
 class ApiError(Exception):
-    def __init__(self, kind, message, path, status=None):
+    def __init__(self, kind, message, path, status=None, code=None):
         super().__init__(message)
         self.details = {"kind": kind, "message": message, "path": path}
         if status is not None:
             self.details["status"] = status
+        if code:
+            self.details["code"] = code
 
 
-def request_json(port, timeout, path, payload=None):
-    method = "GET" if payload is None else "POST"
+def request_json(port, timeout, path, payload=None, method=None):
+    method = method or ("GET" if payload is None else "POST")
     body = None if payload is None else json.dumps(payload).encode("utf-8")
     headers = {"Accept": "application/json"}
     if body is not None:
@@ -41,9 +43,13 @@ def request_json(port, timeout, path, payload=None):
         data = None
     if not 200 <= status < 300:
         message = f"灵栖请求失败（HTTP {status}）"
-        if 400 <= status < 500 and isinstance(data, dict) and isinstance(data.get("error"), str):
-            message = data["error"]
-        raise ApiError("http", message, path, status)
+        code = None
+        if 400 <= status < 500 and isinstance(data, dict):
+            if isinstance(data.get("error"), str):
+                message = data["error"]
+            if isinstance(data.get("code"), str):
+                code = data["code"]
+        raise ApiError("http", message, path, status, code)
     if not isinstance(data, dict):
         raise ApiError("response", "服务未返回 JSON 对象", path, status)
     return data
@@ -75,15 +81,31 @@ def run_command(args, request):
     character = "/api/characters/" + quote(args.english_name, safe="")
     if args.command == "character":
         return request(character)
+    if args.command == "sessions":
+        return request(character + "/sessions")
+    if args.command == "new-session":
+        return request(character + "/sessions", {"description": args.description})
     if args.command == "state":
-        return request(character + "/state")
+        return request(character + "/state?" + urlencode({"session_id": args.session_id}))
+    if args.command == "distance":
+        return request(character + "/interaction-distance?" + urlencode({"session_id": args.session_id}))
+    if args.command == "set-distance":
+        return request(
+            character + "/interaction-distance?" + urlencode({"session_id": args.session_id}),
+            {"distance": args.distance, "session_id": args.session_id},
+            method="PUT",
+        )
     if args.command == "history":
-        query = {"limit": args.limit}
+        query = {"limit": args.limit, "session_id": args.session_id}
         if args.before is not None:
             query["before"] = args.before
+        if args.channel is not None:
+            query["channel"] = args.channel
         return request(character + "/messages?" + urlencode(query))
 
-    options = {"recognition_time": args.recognition_time, "deep_thinking": args.deep_thinking}
+    options = {"session_id": args.session_id, "recognition_time": args.recognition_time, "deep_thinking": args.deep_thinking}
+    if args.channel is not None:
+        options["channel"] = args.channel
     if args.command == "continue":
         return request(character + "/continue", options)
     return request("/api/chat", {**options, "english_name": args.english_name, "message": args.message})
@@ -102,19 +124,31 @@ def build_parser():
 
     for name, help_text in (
         ("character", "读取角色档案"),
+        ("sessions", "列出角色会话"),
+        ("new-session", "新建独立会话"),
         ("state", "读取角色外在状态"),
+        ("distance", "读取当前交互距离与判定模式"),
+        ("set-distance", "手动设置当前交互距离（near/far）"),
         ("history", "读取聊天历史"),
         ("chat", "发送一轮对话并归档"),
         ("continue", "让角色续说并归档"),
     ):
         command = commands.add_parser(name, help=help_text)
         command.add_argument("english_name", help="角色英文名，取自 characters 输出")
+        if name in ("state", "distance", "set-distance", "history", "chat", "continue"):
+            command.add_argument("--session-id", default="default", help="会话 ID，默认 default")
+        if name == "new-session":
+            command.add_argument("description", help="会话名称（1–100 字）")
+        if name == "set-distance":
+            command.add_argument("distance", choices=("near", "far"), help="目标距离：near 在一起，far 已分开")
         if name == "history":
             command.add_argument("--limit", type=int, default=20, help="消息条数（1–100，默认 20）")
             command.add_argument("--before", type=int, help="上一页返回的 next_before")
+            command.add_argument("--channel", choices=("up", "down"), help="可选按渠道筛选：up 手机，down 当面")
         if name == "chat":
             command.add_argument("message", help="用户消息，用引号保留空格")
         if name in ("chat", "continue"):
+            command.add_argument("--channel", choices=("up", "down"), help="发送或预设渠道：down 当面（默认），up 手机")
             command.add_argument("--recognition-time", action=argparse.BooleanOptionalAction, default=True)
             command.add_argument("--deep-thinking", action=argparse.BooleanOptionalAction, default=True)
     return parser
@@ -130,8 +164,8 @@ def main():
     if not 1 <= args.timeout <= 3600:
         parser.error("--timeout 必须在 1–3600 秒之间")
 
-    def request(path, payload=None):
-        return request_json(args.port, args.timeout, path, payload)
+    def request(path, payload=None, method=None):
+        return request_json(args.port, args.timeout, path, payload, method=method)
 
     try:
         result = run_command(args, request)

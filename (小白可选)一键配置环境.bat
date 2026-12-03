@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
-title SoulHaven - 一键配置环境
+title SoulHaven 2.0 - 一键配置环境
 echo.
 echo 请保持网络连接，接下来会自动检查 Python、配置虚拟环境并安装依赖。
 echo 下载和安装可能需要几分钟，请等待完成提示，不要提前关闭窗口。

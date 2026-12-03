@@ -1,0 +1,792 @@
+{
+  "note": "已逐项审阅的 SIT 分类默认、TOP 例外及旧稿同义别名；未知新增字段会阻止发布。旧稿与新版未确认同义的重写条目保留。",
+  "situations": {
+    "atm01:SIT-0101": {
+      "requires_all": [
+        "active_danger",
+        "hierarchy",
+        "special_biology",
+        "vampire"
+      ]
+    },
+    "atm01:SIT-0102": {
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm01:SIT-0103": {
+      "requires_all": [
+        "active_danger",
+        "injured",
+        "recent_battle"
+      ]
+    },
+    "atm01:SIT-0104": {
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm01:SIT-0105": {
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm01:SIT-0106": {
+      "requires_all": [
+        "active_danger",
+        "cultivation",
+        "vampire"
+      ]
+    },
+    "atm01:SIT-0107": {
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm01:SIT-0108": {
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm01:SIT-0109": {
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm01:SIT-0110": {
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm01:SIT-0111": {
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm01:SIT-0112": {
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm03:SIT-0301": {
+      "requires_all": [
+        "captivity"
+      ]
+    },
+    "atm03:SIT-0302": {
+      "scenes": [
+        "danger"
+      ],
+      "requires_all": [
+        "captivity"
+      ]
+    },
+    "atm03:SIT-0303": {
+      "requires_all": [
+        "captivity",
+        "cultivation",
+        "special_biology"
+      ]
+    },
+    "atm03:SIT-0304": {
+      "requires_all": [
+        "captivity",
+        "shared_past"
+      ]
+    },
+    "atm03:SIT-0305": {
+      "scenes": [
+        "intimacy"
+      ],
+      "requires_all": [
+        "captivity",
+        "intimate_relationship",
+        "shared_past"
+      ]
+    },
+    "atm03:SIT-0306": {
+      "requires_all": [
+        "captivity"
+      ]
+    },
+    "atm03:SIT-0307": {
+      "scenes": [
+        "danger"
+      ],
+      "requires_all": [
+        "captivity"
+      ]
+    },
+    "atm03:SIT-0308": {
+      "requires_all": [
+        "captivity",
+        "intimate_relationship"
+      ]
+    },
+    "atm03:SIT-0309": {
+      "requires_all": [
+        "captivity"
+      ]
+    },
+    "atm03:SIT-0310": {
+      "requires_all": [
+        "captivity",
+        "supernatural_event"
+      ]
+    },
+    "atm03:SIT-0311": {
+      "scenes": [
+        "intimacy"
+      ],
+      "requires_all": [
+        "captivity",
+        "hierarchy"
+      ]
+    },
+    "atm03:SIT-0312": {
+      "requires_all": [
+        "captivity"
+      ]
+    },
+    "atm04:SIT-0401": {
+      "requires_all": [
+        "supernatural_event"
+      ]
+    },
+    "atm04:SIT-0402": {
+      "requires_all": [
+        "supernatural_event"
+      ]
+    },
+    "atm04:SIT-0403": {
+      "requires_all": [
+        "intimate_relationship",
+        "supernatural_event"
+      ]
+    },
+    "atm04:SIT-0404": {
+      "requires_all": [
+        "supernatural_event"
+      ]
+    },
+    "atm04:SIT-0405": {
+      "requires_all": [
+        "supernatural_event"
+      ]
+    },
+    "atm04:SIT-0406": {
+      "scenes": [
+        "danger"
+      ],
+      "requires_all": [
+        "immortal",
+        "supernatural_event"
+      ]
+    },
+    "atm04:SIT-0407": {
+      "requires_all": [
+        "supernatural_event"
+      ]
+    },
+    "atm04:SIT-0408": {
+      "requires_all": [
+        "supernatural_event"
+      ]
+    },
+    "atm04:SIT-0409": {
+      "scenes": [
+        "danger"
+      ],
+      "requires_all": [
+        "supernatural_event"
+      ]
+    },
+    "atm04:SIT-0410": {
+      "requires_all": [
+        "supernatural_event"
+      ]
+    },
+    "atm04:SIT-0411": {
+      "requires_all": [
+        "supernatural_event"
+      ]
+    },
+    "atm04:SIT-0412": {
+      "requires_all": [
+        "supernatural_event"
+      ]
+    },
+    "atm05:SIT-0501": {
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm05:SIT-0502": {
+      "requires_all": [
+        "active_danger",
+        "recent_battle"
+      ]
+    },
+    "atm05:SIT-0503": {
+      "scenes": [
+        "danger"
+      ],
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm05:SIT-0504": {
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm05:SIT-0505": {
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm05:SIT-0506": {
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm05:SIT-0507": {
+      "scenes": [
+        "negotiation"
+      ],
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm05:SIT-0508": {
+      "requires_all": [
+        "active_danger",
+        "injured"
+      ]
+    },
+    "atm05:SIT-0509": {
+      "scenes": [
+        "danger"
+      ],
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm05:SIT-0510": {
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm05:SIT-0511": {
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm05:SIT-0512": {
+      "requires_all": [
+        "active_danger"
+      ]
+    },
+    "atm06:SIT-0601": {
+      "scenes": [
+        "danger"
+      ]
+    },
+    "atm06:SIT-0606": {
+      "scenes": [
+        "danger"
+      ]
+    },
+    "atm06:SIT-0607": {
+      "scenes": [
+        "travel"
+      ]
+    },
+    "atm06:SIT-0608": {
+      "scenes": [
+        "negotiation"
+      ]
+    },
+    "atm06:SIT-0611": {
+      "scenes": [
+        "meal"
+      ]
+    },
+    "atm07:SIT-0701": {
+      "scenes": [
+        "negotiation"
+      ]
+    },
+    "atm07:SIT-0702": {
+      "scenes": [
+        "negotiation"
+      ]
+    },
+    "atm07:SIT-0703": {
+      "scenes": [
+        "emotional_support"
+      ]
+    },
+    "atm08:SIT-0801": {
+      "requires_all": [
+        "hierarchy",
+        "intimate_relationship"
+      ]
+    },
+    "atm08:SIT-0802": {
+      "requires_all": [
+        "intimate_relationship",
+        "vampire"
+      ]
+    },
+    "atm08:SIT-0803": {
+      "requires_all": [
+        "intimate_relationship",
+        "special_biology"
+      ]
+    },
+    "atm08:SIT-0804": {
+      "scenes": [
+        "intimacy"
+      ],
+      "requires_all": [
+        "intimate_relationship"
+      ]
+    },
+    "atm08:SIT-0805": {
+      "scenes": [
+        "intimacy"
+      ],
+      "requires_all": [
+        "intimate_relationship"
+      ]
+    },
+    "atm08:SIT-0806": {
+      "requires_all": [
+        "cybernetics",
+        "injured",
+        "intimate_relationship"
+      ]
+    },
+    "atm08:SIT-0807": {
+      "requires_all": [
+        "active_danger",
+        "intimate_relationship"
+      ]
+    },
+    "atm08:SIT-0808": {
+      "requires_all": [
+        "intimate_relationship"
+      ]
+    },
+    "atm08:SIT-0809": {
+      "requires_all": [
+        "intimate_relationship"
+      ]
+    },
+    "atm08:SIT-0810": {
+      "requires_all": [
+        "intimate_relationship"
+      ]
+    },
+    "atm08:SIT-0811": {
+      "requires_all": [
+        "intimate_relationship"
+      ]
+    },
+    "atm08:SIT-0812": {
+      "requires_all": [
+        "intimate_relationship"
+      ]
+    },
+    "atm09:SIT-0911": {
+      "scenes": [
+        "emotional_support"
+      ]
+    },
+    "atm10:SIT-1008": {
+      "scenes": [
+        "research"
+      ]
+    },
+    "atm10:SIT-1012": {
+      "requires_all": [
+        "professional_pressure"
+      ]
+    },
+    "atm12:SIT-1202": {
+      "scenes": [
+        "emotional_support"
+      ]
+    },
+    "atm12:SIT-1204": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "atm12:SIT-1205": {
+      "genres": [
+        "universal"
+      ],
+      "requires_all": [
+        "memory_or_time_power"
+      ]
+    },
+    "atm12:SIT-1207": {
+      "scenes": [
+        "intimacy"
+      ]
+    },
+    "atm12:SIT-1209": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "atm13:SIT-1314": {
+      "scenes": [
+        "rest"
+      ],
+      "moods": [
+        "ordinary",
+        "somber"
+      ]
+    },
+    "atm15:SIT-1506": {
+      "scenes": [
+        "rest"
+      ]
+    },
+    "atm15:SIT-1508": {
+      "scenes": [
+        "home"
+      ]
+    },
+    "atm15:SIT-1511": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "atm15:SIT-1515": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "atm16:SIT-1607": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "atm16:SIT-1611": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "atm16:SIT-1613": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "atm17:SIT-1703": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "atm17:SIT-1704": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "atm17:SIT-1705": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "atm17:SIT-1708": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "atm17:SIT-1712": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "atm17:SIT-1713": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "atm17:SIT-1714": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "atm18:SIT-1805": {
+      "scenes": [
+        "emotional_support"
+      ]
+    },
+    "atm18:SIT-1810": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "legacy:SIT-014": {
+      "scenes": [
+        "negotiation"
+      ]
+    },
+    "legacy:SIT-017": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "legacy:SIT-025": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "legacy:SIT-035": {
+      "requires_all": [
+        "professional_pressure"
+      ]
+    },
+    "legacy:SIT-038": {
+      "scenes": [
+        "emotional_support"
+      ]
+    },
+    "legacy:SIT-045": {
+      "scenes": [
+        "rest"
+      ]
+    },
+    "legacy:SIT-050": {
+      "scenes": [
+        "casual_chat"
+      ],
+      "genres": [
+        "universal"
+      ],
+      "requires_all": [
+        "memory_or_time_power"
+      ]
+    },
+    "legacy:SIT-055": {
+      "scenes": [
+        "intimacy"
+      ]
+    },
+    "legacy:SIT-060": {
+      "scenes": [
+        "danger"
+      ]
+    },
+    "legacy:SIT-063": {
+      "scenes": [
+        "danger"
+      ]
+    },
+    "legacy:SIT-066": {
+      "scenes": [
+        "danger"
+      ]
+    },
+    "legacy:SIT-068": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "legacy:SIT-071": {
+      "scenes": [
+        "negotiation"
+      ]
+    },
+    "legacy:SIT-072": {
+      "scenes": [
+        "negotiation"
+      ]
+    },
+    "legacy:SIT-073": {
+      "scenes": [
+        "emotional_support"
+      ]
+    },
+    "legacy:SIT-079": {
+      "scenes": [
+        "casual_chat"
+      ]
+    },
+    "legacy:SIT-080": {
+      "scenes": [
+        "negotiation"
+      ]
+    },
+    "legacy:SIT-081": {
+      "scenes": [
+        "emotional_support"
+      ]
+    },
+    "legacy:SIT-086": {
+      "genres": [
+        "universal"
+      ]
+    },
+    "legacy:SIT-087": {
+      "genres": [
+        "universal"
+      ]
+    },
+    "legacy:SIT-088": {
+      "genres": [
+        "historical",
+        "modern_realistic"
+      ]
+    },
+    "legacy:SIT-089": {
+      "genres": [
+        "science_fiction"
+      ]
+    },
+    "legacy:SIT-090": {
+      "genres": [
+        "xianxia",
+        "western_fantasy",
+        "science_fiction"
+      ]
+    },
+    "legacy:SIT-091": {
+      "genres": [
+        "xianxia",
+        "western_fantasy",
+        "science_fiction"
+      ]
+    },
+    "legacy:SIT-092": {
+      "scenes": [
+        "danger"
+      ],
+      "genres": [
+        "western_fantasy",
+        "xianxia",
+        "cyberpunk"
+      ]
+    },
+    "legacy:SIT-093": {
+      "genres": [
+        "cyberpunk",
+        "xianxia"
+      ]
+    },
+    "legacy:SIT-094": {
+      "genres": [
+        "wasteland"
+      ]
+    },
+    "legacy:SIT-095": {
+      "scenes": [
+        "intimacy"
+      ]
+    },
+    "legacy:SIT-096": {
+      "genres": [
+        "modern_realistic",
+        "wuxia"
+      ]
+    },
+    "legacy:SIT-097": {
+      "genres": [
+        "cyberpunk",
+        "historical"
+      ]
+    },
+    "legacy:SIT-098": {
+      "genres": [
+        "horror",
+        "wuxia"
+      ]
+    },
+    "legacy:SIT-099": {
+      "genres": [
+        "horror"
+      ]
+    },
+    "legacy:SIT-100": {
+      "genres": [
+        "universal"
+      ]
+    }
+  },
+  "topics": {
+    "legacy:TOP-154": {
+      "idea": "聊聊旅途中所见景致的变化，以及离开熟悉地方时的心情。",
+      "interest_tags": [
+        "旅途",
+        "沿途见闻",
+        "风景",
+        "心情"
+      ],
+      "guidance_by_genre": {
+        "wuxia": "可从官道、茶棚或山川见闻切入，不引入星舰或现代交通。",
+        "science_fiction": "可从舷窗、星域或旅行见闻切入，不假定发生战斗或失联。",
+        "modern_realistic": "可从车窗或散步沿途景致切入，不替用户安排已经发生的旅行。",
+        "universal": "只分享人设与已知场景支持的见闻，不编造对方经历。"
+      },
+      "requires_all": []
+    },
+    "atm14:TOP-1434": {
+      "genres": [
+        "universal"
+      ],
+      "scenes": [
+        "home",
+        "casual_chat"
+      ],
+      "idea": "聊聊那些留了很久、用不上又舍不得扔的小物件，为什么还想留着它。",
+      "interest_tags": [
+        "旧物",
+        "物件",
+        "习惯",
+        "珍惜"
+      ],
+      "guidance_by_genre": {
+        "wuxia": "可以谈旧药囊、旧笔或随身小物，不假定双方共同经历。",
+        "science_fiction": "可以谈旧工具、小零件或纪念品，不假定义体改造或事故。",
+        "modern_realistic": "可以从旧盒子、纸袋或旧本子切入，是否有某件东西留给用户表达。",
+        "universal": "让角色自己选择贴合世界的物件，只聊留存理由，不增加特殊世界规则。"
+      }
+    },
+    "legacy:TOP-155": {
+      "idea": "聊聊路上见到的旅人，从装束、行李或举止中留意生活小细节，把对陌生人经历的猜想明确当作猜想。",
+      "interest_tags": [
+        "旅途",
+        "路上见闻",
+        "同行旅人",
+        "生活细节"
+      ],
+      "guidance_by_genre": {
+        "wuxia": "可从官道、茶棚或客栈的旅人切入，不强行加入匪患、高手或杀伐。",
+        "science_fiction": "可从客运舱或空间站的旅行者切入，不假定发生事故。",
+        "modern_realistic": "可从车站、街边或路上的行人切入，不编造用户经历。",
+        "universal": "分享角色自己的观察；身份猜想不是已经发生的事实。"
+      },
+      "requires_all": []
+    },
+    "legacy:TOP-156": {
+      "requires_all": [
+        "approaching_destination"
+      ]
+    },
+    "atm17:TOP-1719": {
+      "requires_all": [
+        "known_user_habit"
+      ]
+    }
+  },
+  "aliases": {
+    "legacy:TOP-305": "atm01:TOP-0145",
+    "legacy:TOP-203": "atm03:TOP-0303",
+    "legacy:TOP-206": "atm03:TOP-0306",
+    "legacy:TOP-281": "atm07:TOP-0701"
+  }
+}

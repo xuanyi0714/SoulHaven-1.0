@@ -53,7 +53,7 @@
     },
   };
 
-  var mobileLayout = window.matchMedia("(max-width: 900px) and (pointer: coarse)");
+  var mobileLayout = window.matchMedia("(max-width: 600px), (max-width: 900px) and (pointer: coarse)");
   var mobileRoles = document.getElementById("mobileRoles");
   var mobileMood = document.getElementById("mobileMood");
   var mobileMore = document.getElementById("mobileChatMore");
@@ -144,6 +144,7 @@
   var embeddingModelHint = document.getElementById("embeddingModelHint");
   var embeddingHint = document.getElementById("embeddingHint");
   var advancedFields = document.getElementById("advancedFields");
+  var characterCreation = window.SoulCharacterCreation.init();
   var searchEnabled = document.getElementById("searchEnabled");
   var searchFields = document.getElementById("searchFields");
   var searchProvider = document.getElementById("searchProvider");
@@ -158,6 +159,8 @@
   var hometown = document.getElementById("hometown");
   var currentLocation = document.getElementById("currentLocation");
   var initialRelationship = document.getElementById("initialRelationship");
+  var userBasicKnowledge = document.getElementById("userBasicKnowledge");
+  var userDetailedKnowledge = document.getElementById("userDetailedKnowledge");
   var dialogueExamples = document.getElementById("dialogueExamples");
   var dialoguePairs = document.getElementById("dialoguePairs");
   var addDialoguePair = document.getElementById("addDialoguePair");
@@ -169,6 +172,10 @@
   var state = {
     characters: [],
     currentRole: null,
+    currentSessionId: "default",
+    sessions: [],
+    loadingSession: false,
+    creatingSession: false,
     sending: false,
     summarizing: false,
     clearing: false,
@@ -180,7 +187,160 @@
     sessionDirty: false,
   };
   var toastTimer = null;
+  var fileUploads = null;
+  var speechPlayback = window.SoulSpeech.init({notify: showToast});
+  var worldEvents = window.SoulWorldEvent.init({
+    request: apiRequest, notify: showToast,
+    busy: function () { return state.loadingSession || state.sending || state.summarizing || state.clearing; },
+    onEvent: function (event) {
+      appendMessage("event", event.content || "", !phoneMode || phoneMode.getChannel() === "down", "", event.message_id);
+      state.sessionDirty = true;
+    }
+  });
+  var offlineRenderedIds = new Set();
+  var desktopDrafts = { down: "", up: "" };
+  var desktopScrollTop = { down: null, up: null };
+  var lastRenderedChannel = "down";
+  var phoneMode = window.SoulPhone.init({
+    apiRequest: apiRequest,
+    showToast: showToast,
+    errorText: errorText,
+    speechPlayback: speechPlayback,
+    isBusy: function () {
+      return state.loadingSession || state.sending || state.summarizing || state.clearing || state.creatingSession;
+    },
+    onSwitchChannel: function (nextChannel) {
+      desktopDrafts[lastRenderedChannel] = chatInput.value;
+      if (lastRenderedChannel === "down") {
+        desktopScrollTop.down = messageList.scrollTop;
+      } else {
+        var prevPhoneList = phoneMode.getMessageListElement();
+        if (prevPhoneList) desktopScrollTop.up = prevPhoneList.scrollTop;
+      }
+      lastRenderedChannel = nextChannel;
+      chatInput.value = desktopDrafts[nextChannel] || "";
+      resizeChatInput();
+      if (fileUploads) fileUploads.setChannel(nextChannel);
+      setMobileActions(false);
+      if (nextChannel === "down" && desktopScrollTop.down !== null) {
+        messageList.scrollTop = desktopScrollTop.down;
+      } else if (nextChannel === "up" && desktopScrollTop.up !== null) {
+        var nextPhoneList = phoneMode.getMessageListElement();
+        if (nextPhoneList) nextPhoneList.scrollTop = desktopScrollTop.up;
+      }
+    },
+    onSendViaPhone: function (draft) {
+      if (!draft || state.sending || state.loadingSession || state.summarizing || state.clearing || state.savingReplySettings || !state.currentRole) {
+        return;
+      }
+      if (fileUploads && Array.isArray(draft.attachmentIds) && draft.attachmentIds.length) {
+        fileUploads.moveEntriesToChannel(draft.attachmentIds, "up");
+      }
+      desktopDrafts.down = "";
+      dispatchChatSend({
+        continueOnly: false,
+        channel: "up",
+        text: draft.text,
+        rawText: draft.rawText || draft.text,
+        attachmentIds: draft.attachmentIds || [],
+      });
+    },
+    onDistanceChanged: function (nextDistance) {
+      if (nextDistance === "near" && desktopDrafts.down && phoneMode.getChannel() === "down" && !chatInput.value) {
+        chatInput.value = desktopDrafts.down;
+        resizeChatInput();
+      }
+    },
+  });
   var backgroundRequest = 0;
+
+  function sessionUrl(url) {
+    var target = new URL(url, location.href);
+    if (target.origin !== location.origin) return url;
+    var conversation = /^\/api\/characters\/[^/]+\/(messages|state|true-state|inner-voices|clear|rebuild-memory|summarize|continue)(\/stream)?$/.test(target.pathname);
+    if (conversation || /^\/api\/chat(\/stream)?$/.test(target.pathname)) {
+      if (!target.searchParams.has('session_id')) target.searchParams.set('session_id', state.currentSessionId);
+    }
+    return target.pathname + target.search;
+  }
+
+  function currentSessionName() {
+    var session = state.sessions.find(function (item) { return item.id === state.currentSessionId; });
+    return session ? session.description : state.currentSessionId === 'default' ? '默认对话' : '会话 ' + state.currentSessionId;
+  }
+
+  function renderSessionList() {
+    var list = document.getElementById('sessionList');
+    list.replaceChildren();
+    if (!state.sessions.length) {
+      var note = document.createElement('p');
+      note.className = 'session-list-note'; note.textContent = '正在加载会话列表…';
+      list.appendChild(note);
+    }
+    state.sessions.forEach(function (session) {
+      var button = document.createElement('button');
+      button.type = 'button'; button.className = 'session-item';
+      var active = session.id === state.currentSessionId;
+      button.classList.toggle('is-active', active);
+      if (active) button.setAttribute('aria-current', 'true');
+      button.title = session.description + ' · ' + session.created_at.replace('T', ' ');
+      var label = document.createElement('span');
+      label.textContent = session.description;
+      var detail = document.createElement('small');
+      detail.textContent = active && state.loadingSession ? '正在加载…' : session.id === 'default' ? '默认' : '';
+      button.append(label, detail);
+      button.addEventListener('click', function () {
+        var role = state.currentRole;
+        requestLeave(function () { showRole(role, session.id); });
+      });
+      list.appendChild(button);
+    });
+  }
+
+  function loadSessionList(character, token) {
+    apiRequest(API_CHARACTERS + '/' + encodeURIComponent(character.english_name) + '/sessions').then(function (data) {
+      if (token !== state.viewToken) return;
+      state.sessions = data.sessions || [];
+      chatRoleMeta.textContent = currentSessionName();
+      renderSessionList();
+    }).catch(function (error) {
+      if (token !== state.viewToken) return;
+      document.getElementById('sessionList').textContent = '会话列表加载失败，请重新打开角色。';
+      showToast(errorText(error), true);
+    });
+  }
+
+  var newSessionDialog = document.getElementById('newSessionDialog');
+  var newSessionName = document.getElementById('newSessionName');
+  var newSessionError = document.getElementById('newSessionError');
+  document.getElementById('newSessionButton').addEventListener('click', function () {
+    if (!state.currentRole) return;
+    requestLeave(function () {
+      newSessionName.value = ''; newSessionError.textContent = '';
+      newSessionDialog.showModal(); newSessionName.focus();
+    });
+  });
+  document.getElementById('cancelNewSession').addEventListener('click', function () {
+    if (!state.creatingSession) newSessionDialog.close();
+  });
+  newSessionDialog.addEventListener('cancel', function (event) { if (state.creatingSession) event.preventDefault(); });
+  document.getElementById('newSessionForm').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var description = newSessionName.value.trim();
+    if (state.creatingSession || !state.currentRole || !description) return;
+    var role = state.currentRole, token = state.viewToken;
+    var submit = document.getElementById('confirmNewSession');
+    state.creatingSession = true; submit.disabled = true; newSessionName.disabled = true;
+    submit.textContent = '正在创建…'; newSessionError.textContent = '';
+    apiRequest(API_CHARACTERS + '/' + encodeURIComponent(role.english_name) + '/sessions', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({description: description})
+    }).then(function (data) {
+      newSessionDialog.close();
+      if (token === state.viewToken) showRole(role, data.session.id);
+    }).catch(function (error) { newSessionError.textContent = errorText(error); }).finally(function () {
+      state.creatingSession = false; submit.disabled = false; newSessionName.disabled = false; submit.textContent = '创建会话';
+    });
+  });
 
   function setSidebarCollapsed(isCollapsed) {
     sidebar.classList.toggle("is-collapsed", isCollapsed);
@@ -254,7 +414,7 @@
   }
 
   function apiRequest(url, options) {
-    return fetch(url, options).then(function (response) {
+    return fetch(sessionUrl(url), options).then(function (response) {
       return response.text().then(function (text) {
         var data = {};
         if (text) {
@@ -272,6 +432,7 @@
               : "请求失败（HTTP " + response.status + "）";
           var requestError = new Error(message);
           requestError.status = response.status;
+          requestError.code = data && data.code ? data.code : "";
           throw requestError;
         }
 
@@ -345,6 +506,8 @@
       state.controller = null;
     }
     state.sending = false;
+    phoneMode.setTyping(false);
+    phoneMode.setNeutralPending(false);
     setSegmentedWaiting(false);
     setSummarizing(false);
   }
@@ -400,6 +563,14 @@
     cancelPendingChat();
     state.viewToken += 1;
     state.currentRole = null;
+    worldEvents.setContext(null);
+    speechPlayback.setContext(null);
+    offlineRenderedIds.clear();
+    desktopDrafts = { down: "", up: "" };
+    desktopScrollTop = { down: null, up: null };
+    lastRenderedChannel = "down";
+    phoneMode.clearContext();
+    if (fileUploads) fileUploads.setContext(null);
     var homeUrl = new URL(location.href);
     homeUrl.searchParams.delete('character');
     history.replaceState(null, '', homeUrl.pathname + homeUrl.search + homeUrl.hash);
@@ -429,16 +600,29 @@
     resizeChatInput();
   }
 
-  function showRole(character) {
+  function showRole(character, sessionId) {
     setMobileDrawer("");
     setMobileActions(false);
     cancelPendingChat();
     state.viewToken += 1;
     var token = state.viewToken;
     state.currentRole = character;
+    state.currentSessionId = sessionId || "default";
+    worldEvents.setContext(character.english_name, state.currentSessionId);
+    speechPlayback.setContext(character, state.currentSessionId);
+    state.sessions = [];
+    state.loadingSession = true;
+    offlineRenderedIds.clear();
+    desktopDrafts = { down: "", up: "" };
+    desktopScrollTop = { down: null, up: null };
+    lastRenderedChannel = "down";
+    if (fileUploads) fileUploads.setContext(character.english_name, state.currentSessionId);
+    phoneMode.setContext(character, state.currentSessionId, token);
+    renderSessionList();
     segmentedReplyToggle.checked = character.segmented_reply === true;
     var roleUrl = new URL(location.href);
     roleUrl.searchParams.set('character', character.english_name);
+    roleUrl.searchParams.set('session_id', state.currentSessionId);
     history.replaceState(null, '', roleUrl.pathname + roleUrl.search + roleUrl.hash);
     state.sessionDirty = false;
     clearRoleBackground();
@@ -465,15 +649,15 @@
     chatAvatar.textContent = initial;
     applyPortrait(chatAvatar, character);
     chatRoleName.textContent = character.name;
-    chatRoleMeta.textContent = character.gender
-      ? character.gender + " · 当前角色"
-      : "当前角色";
+    chatRoleMeta.textContent = "正在加载会话…";
+    loadSessionList(character, token);
 
     messageList.querySelectorAll(".message").forEach(function (node) {
       node.remove();
     });
     chatEmpty.hidden = false;
-    chatEmpty.textContent = "正在加载消息...";
+    chatEmpty.textContent = "正在加载会话…";
+    summarizeButton.disabled = clearHistoryButton.disabled = rebuildMemoryButton.disabled = true;
     sendButton.disabled = true;
     continueSayButton.disabled = true;
     chatInput.value = "";
@@ -485,7 +669,7 @@
       API_CHARACTERS +  // 角色接口地址
         "/" +
         encodeURIComponent(character.english_name) +
-        "/messages?limit=100"
+        "/messages?channel=down&limit=100"
     )
       .then(function (data) {
         if (token !== state.viewToken) {
@@ -493,7 +677,9 @@
         }
         var messages = Array.isArray(data.messages) ? data.messages : [];
         renderHistory(messages);
+        worldEvents.beginPolling(data.event_cursor);
         updateHistoryPaging(data);
+        state.loadingSession = false;
       })
       .catch(function (error) {
         if (token !== state.viewToken) {
@@ -505,8 +691,8 @@
       })
       .finally(function () {
         if (token !== state.viewToken || state.summarizing || state.clearing) return;
-        sendButton.disabled = false;
-        continueSayButton.disabled = false;
+        sendButton.disabled = continueSayButton.disabled = summarizeButton.disabled = clearHistoryButton.disabled = rebuildMemoryButton.disabled = state.loadingSession;
+        renderSessionList();
       });
     window.dispatchEvent(new CustomEvent("lingqi:role-enter", { detail: { token: token, portrait: portrait } }));
   }
@@ -523,7 +709,7 @@
   function loadOlderMessages() {
     if (historyLoading || historyBefore === null || !state.currentRole) return;
     var token = state.viewToken;
-    var url = API_CHARACTERS + "/" + encodeURIComponent(state.currentRole.english_name) + "/messages?limit=100&before=" + historyBefore;
+    var url = API_CHARACTERS + "/" + encodeURIComponent(state.currentRole.english_name) + "/messages?channel=down&limit=100&before=" + historyBefore;
     historyLoading = true; loadOlderButton.disabled = true;
     loadOlderButton.textContent = "正在加载…"; historyLoadStatus.textContent = "";
     apiRequest(url).then(function (data) {
@@ -532,7 +718,8 @@
       var oldTop = anchor ? anchor.getBoundingClientRect().top : 0;
       var fragment = document.createDocumentFragment();
       (data.messages || []).forEach(function (message) {
-        fragment.appendChild(appendMessage(message.role, message.content || "", false, message.reasoning_content || ""));
+        var node = appendMessage(message.message_type === "world_event" ? "event" : message.role, message.content || "", false, message.reasoning_content || "", message.message_id);
+        if (node) fragment.appendChild(node);
       });
       messageList.insertBefore(fragment, anchor || chatEmpty);
       updateHistoryPaging(data);
@@ -548,6 +735,7 @@
   loadOlderButton.addEventListener("click", loadOlderMessages);
 
   function renderHistory(messages) {
+    offlineRenderedIds.clear();
     messageList.querySelectorAll(".message").forEach(function (node) {
       node.remove();
     });
@@ -563,10 +751,11 @@
     messages.forEach(function (message) {
       if (message.role === "user" || message.role === "assistant") {
         appendMessage(
-          message.role,
+          message.message_type === "world_event" ? "event" : message.role,
           message.content || "",
           false,
-          message.reasoning_content || ""
+          message.reasoning_content || "",
+          message.message_id
         );
       }
     });
@@ -646,11 +835,132 @@
 
   var reasoningDialog = document.getElementById("reasoningDialog");
   var requestedReasoning = null;
+  var revealPending = null;
+  var revealLoading = false;
+  var replyRevealVersion = 0;
+  var replyRevealBusy = {};
+  var observeButton = document.getElementById("observeHiddenAction");
+  var actionResult = document.getElementById("hiddenActionResult");
+  var thoughtButton = document.getElementById("viewImmediateThought");
+  var thoughtResult = document.getElementById("immediateThoughtResult");
+  var dismissWarning = document.getElementById("revealWarningDismiss");
+  var warningError = document.getElementById("revealWarningError");
+  var confirmRevealButton = document.getElementById("confirmReveal");
+
+  function resetReplyReveals() {
+    replyRevealVersion += 1;
+    replyRevealBusy = {};
+    observeButton.disabled = thoughtButton.disabled = false;
+    thoughtResult.textContent = "点击查看 TA 此刻未说出口的念头。";
+    actionResult.textContent = "尚未观察。也许会发现什么，也许什么都没看见。";
+    if (reasoningDialog.open) reasoningDialog.close("cancel");
+  }
+
   reasoningDialog.addEventListener("close", function () {
-    if (reasoningDialog.returnValue === "show" && requestedReasoning && requestedReasoning.isConnected) {
-      requestedReasoning.open = true;
-    }
-    requestedReasoning = null;
+    var pending = revealPending;
+    revealPending = null;
+    if (pending) pending.resolve(reasoningDialog.returnValue === "show");
+  });
+
+  reasoningDialog.querySelector("form").addEventListener("submit", function (event) {
+    if (!event.submitter || event.submitter.value !== "show" || !dismissWarning.checked) return;
+    event.preventDefault();
+    if (!revealPending || revealPending.saving) return;
+    var pending = revealPending, update = {};
+    update[pending.kind] = false;
+    pending.saving = true;
+    confirmRevealButton.disabled = true;
+    apiRequest(API_CHARACTERS + "/" + encodeURIComponent(pending.role.english_name) + "/reveal-settings", {
+      method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(update)
+    }).then(function () {
+      if (revealPending === pending) reasoningDialog.close("show");
+    }).catch(function (error) {
+      if (revealPending === pending) {
+        warningError.textContent = "提醒设置未保存：" + errorText(error);
+        warningError.hidden = false;
+      }
+    }).finally(function () { pending.saving = false; confirmRevealButton.disabled = false; });
+  });
+
+  function confirmReveal(kind, role, token, version) {
+    if (revealLoading || revealPending) return Promise.resolve(false);
+    revealLoading = true;
+    return apiRequest(API_CHARACTERS + "/" + encodeURIComponent(role.english_name) + "/reveal-settings")
+      .then(function (settings) {
+        if (token !== state.viewToken || state.currentRole !== role || (version !== undefined && version !== replyRevealVersion)) return false;
+        if (settings[kind] === false) return true;
+        var prompts = {
+          hidden_action: {
+            title: "要仔细观察隐藏动作吗？",
+            description: "留意 TA 不经意流露的细微动作，也许会读懂一些没说出口的情绪。这可能让角色少一点神秘感。有动作时也只有一半机会观察到；有时 TA 并没有隐藏动作。",
+            confirm: "轻轻观察", cancel: "留一点神秘感"
+          },
+          immediate_thought: {
+            title: "要看看 TA 此刻的心里话吗？",
+            description: "这里会直接读到 TA 在最近一条回复时，未说出口的短暂念头。它记录当时的期待、迟疑或小心思，与回顾相处经历的心声来信不同。提前知道，可能会少一点相处中的神秘与惊喜。确认后即可查看，没有观察概率限制。",
+            confirm: "看看此刻的念头", cancel: "让心意慢慢被发现"
+          },
+          reasoning: {
+            title: "要展开思考内容吗？",
+            description: "模型的思考可能带点“助手味儿”，影响角色沉浸感。提前窥见 TA 的内心，也可能少一点等待回复的期待感。",
+            confirm: "展开思考", cancel: "保持折叠"
+          }
+        };
+        var prompt = prompts[kind];
+        document.getElementById("reasoningDialogTitle").textContent = prompt.title;
+        document.getElementById("reasoningDialogDescription").textContent = prompt.description;
+        confirmRevealButton.textContent = prompt.confirm;
+        reasoningDialog.querySelector('[value="cancel"]').textContent = prompt.cancel;
+        dismissWarning.checked = false;
+        warningError.hidden = true;
+        confirmRevealButton.disabled = false;
+        reasoningDialog.returnValue = "";
+        return new Promise(function (resolve) {
+          revealPending = {resolve: resolve, kind: kind, role: role};
+          reasoningDialog.showModal();
+        });
+      }).catch(function (error) { showToast("查看提醒暂时无法读取：" + errorText(error), true); return false; })
+      .finally(function () { revealLoading = false; });
+  }
+
+  function bindReplyReveal(kind, button, output, path, loadingText, errorTextPrefix) {
+    button.addEventListener("click", function () {
+      if (!state.currentRole || state.loadingSession || state.creatingSession || state.sending || state.summarizing || state.clearing || replyRevealBusy[kind]) return;
+      var role = state.currentRole, token = state.viewToken, sessionId = state.currentSessionId, version = replyRevealVersion;
+      replyRevealBusy[kind] = true;
+      button.disabled = true;
+      function current() { return token === state.viewToken && sessionId === state.currentSessionId && version === replyRevealVersion; }
+      confirmReveal(kind, role, token, version).then(function (accepted) {
+        if (!accepted || !current()) return;
+        output.textContent = loadingText;
+        return apiRequest(API_CHARACTERS + "/" + encodeURIComponent(role.english_name) + path, {
+          method: "POST", headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({acknowledged: true, session_id: sessionId})
+        }).then(function (data) {
+          if (current()) output.textContent = data.content;
+        });
+      }).catch(function (error) {
+        if (current()) output.textContent = errorTextPrefix + errorText(error);
+      }).finally(function () {
+        if (current()) { replyRevealBusy[kind] = false; button.disabled = false; }
+      });
+    });
+  }
+
+  bindReplyReveal("hidden_action", observeButton, actionResult, "/hidden-action", "正在留意 TA 的细微表现…", "这次暂时无法观察：");
+  bindReplyReveal("immediate_thought", thoughtButton, thoughtResult, "/immediate-thought", "正在轻轻读出那个念头…", "即时心里话暂时无法读取：");
+
+  document.getElementById("restoreRevealWarnings").addEventListener("click", function () {
+    var role = state.currentRole, button = this;
+    if (!role) return;
+    button.disabled = true;
+    apiRequest(API_CHARACTERS + "/" + encodeURIComponent(role.english_name) + "/reveal-settings", {
+      method: "PUT", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({reasoning: true, hidden_action: true, immediate_thought: true})
+    }).then(function () {
+      showToast("已恢复此角色的思考内容、隐藏动作与即时心里话查看提醒");
+    }).catch(function (error) { showToast(errorText(error), true); })
+      .finally(function () { button.disabled = false; });
   });
 
   function appendReasoning(bubble, reasoning, label) {
@@ -666,10 +976,13 @@
       }
       if (details.open) return;
       event.preventDefault();
-      if (reasoningDialog.open) return;
+      var role = state.currentRole, token = state.viewToken;
+      if (!role || reasoningDialog.open) return;
       requestedReasoning = details;
-      reasoningDialog.returnValue = "";
-      reasoningDialog.showModal();
+      confirmReveal("reasoning", role, token).then(function (accepted) {
+        if (accepted && token === state.viewToken && details.isConnected) details.open = true;
+        if (requestedReasoning === details) requestedReasoning = null;
+      });
     });
 
     var body = document.createElement("div");
@@ -682,7 +995,11 @@
     return { details: details, summary: summary, body: body };
   }
 
-  function appendMessage(role, content, shouldScroll, reasoningContent) {
+  function appendMessage(role, content, shouldScroll, reasoningContent, messageId) {
+    if (messageId && offlineRenderedIds.has(messageId)) {
+      return null;
+    }
+    if (messageId) offlineRenderedIds.add(messageId);
     chatEmpty.hidden = true;
 
     var normalized = role === "assistant"
@@ -694,6 +1011,7 @@
 
     var row = document.createElement("div");
     row.className = "message message--" + role;
+    if (messageId) row.dataset.messageId = messageId;
 
     var bubble = document.createElement("div");
     bubble.className = "message__bubble";
@@ -704,8 +1022,9 @@
     row.appendChild(bubble);
 
     messageList.appendChild(row);
+    if (role === "assistant" && messageId) speechPlayback.bind(row, {message_id:messageId});
 
-    if (shouldScroll !== false) {
+    if (shouldScroll !== false && (!phoneMode || phoneMode.getChannel() === "down")) {
       scrollToBottom();
     }
     return row;
@@ -737,6 +1056,14 @@
           reasoning.summary.textContent = label;
           reasoning.body.textContent = "等待模型返回思考内容…";
           reply.textContent = "";
+          if (streaming) reasoning.summary.removeAttribute("aria-disabled");
+        } else if (event.type === "tool_call") {
+          dismissPrompt();
+          thought = "";
+          reasoning.summary.textContent = "正在调用工具…";
+          reasoning.summary.setAttribute("aria-disabled", "true");
+          reasoning.body.textContent = "工具执行中，完成后继续回复。";
+          reply.textContent = "";
         } else if (event.type === "reasoning") {
           thought += event.text;
           reasoning.body.textContent = thought;
@@ -746,6 +1073,15 @@
         }
       },
       finish: function (data) {
+        if (data && data.message_id) {
+          if (offlineRenderedIds.has(data.message_id)) {
+            dismissPrompt();
+            row.remove();
+            return;
+          }
+          offlineRenderedIds.add(data.message_id);
+          row.dataset.messageId = data.message_id;
+        }
         var normalized = normalizeAssistantContent(data.content, data.reasoning_content);
         if (normalized.reasoning.trim()) {
           reasoning.summary.removeAttribute("aria-disabled");
@@ -756,6 +1092,7 @@
           reasoning.details.remove();
         }
         reply.textContent = normalized.content || "（没有收到回复）";
+        speechPlayback.completed(row, data);
       },
       remove: function () {
         dismissPrompt();
@@ -765,10 +1102,13 @@
   }
 
   async function streamRequest(url, options, onEvent) {
-    var response = await fetch(url, options);
+    var response = await fetch(sessionUrl(url), options);
     if (!response.ok) {
       var errorData = await response.json().catch(function () { return {}; });
-      throw new Error(errorData.error || "请求失败（HTTP " + response.status + "）");
+      var httpErr = new Error(errorData.error || "请求失败（HTTP " + response.status + "）");
+      httpErr.status = response.status;
+      httpErr.code = errorData && errorData.code ? errorData.code : "";
+      throw httpErr;
     }
     var reader = response.body.getReader();
     var decoder = new TextDecoder();
@@ -784,7 +1124,11 @@
           if (!line.trim()) continue;
           var event = JSON.parse(line);
           if (event.type === "done") return event;
-          if (event.type === "error") throw new Error(event.error);
+          if (event.type === "error") {
+            var streamErr = new Error(event.error || "请求失败");
+            streamErr.code = event.code || "";
+            throw streamErr;
+          }
           onEvent(event);
         }
       }
@@ -1019,23 +1363,15 @@
   });
 
   function updateSearchFields() {
-    var enabled = searchEnabled.checked;
-    var custom = enabled && searchProvider.value === "custom";
-    searchFields.hidden = !enabled;
-    searchProvider.disabled = !enabled;
-    searchApiKey.disabled = !enabled;
-    searchApiKey.required = enabled;
-    searchBaseUrlField.hidden = !custom;
-    searchBaseUrl.disabled = !custom;
-    searchBaseUrl.required = custom;
-    searchHeaderField.hidden = !custom;
-    searchHeader.disabled = !custom;
+    window.SoulSearchSettings.update();
   }
 
   function resetCreateForm() {
     createRoleForm.reset();
+    characterCreation.reset();
     dialoguePairs.replaceChildren();
     document.getElementById("forgettingHelp").open = false;
+    document.getElementById("searchKeyHelp").open = false;
     imageFields.forEach(function (field) { resetRoleImage(field); });
     advancedFields.open = false;
     createRoleError.hidden = true;
@@ -1069,6 +1405,7 @@
     resetCreateForm();
     loadRoleWorlds();
     createRoleModal.hidden = false;
+    characterCreation.refresh();
     document.body.classList.add("modal-open");
     window.setTimeout(function () {
       if (mobileLayout.matches) closeCreateRoleModal.focus({ preventScroll: true });
@@ -1096,7 +1433,7 @@
     state.summarizing = isSummarizing;
     summarizeButton.disabled = isSummarizing;
     summarizeButton.textContent = isSummarizing ? "总结中..." : "总结";
-    sendButton.disabled = isSummarizing || state.sending || state.clearing;
+    sendButton.disabled = isSummarizing || state.loadingSession || state.sending || state.clearing;
     continueSayButton.disabled = sendButton.disabled;
     clearHistoryButton.disabled = sendButton.disabled;
     rebuildMemoryButton.disabled = sendButton.disabled;
@@ -1108,7 +1445,7 @@
   }
 
   function summarizeHistory(onSuccess, options) {
-    if (!state.currentRole || state.sending || state.summarizing || state.clearing || state.savingReplySettings) {
+    if (!state.currentRole || state.loadingSession || state.creatingSession || state.sending || state.summarizing || state.clearing || state.savingReplySettings) {
       return;
     }
 
@@ -1183,6 +1520,7 @@
       return;
     }
 
+    if (state.creatingSession) { showToast("正在处理会话，请稍候", true); return; }
     if (state.clearing) { showToast("正在清空聊天记录，请稍候", true); return; }
     if (state.savingReplySettings) { showToast("正在保存分段回复设置，请稍候", true); return; }
     if (state.sending) {
@@ -1206,17 +1544,31 @@
     });
   }
 
-  function sendMessage(event, continueOnly) {
-    event.preventDefault();
-
+  function dispatchChatSend(opts) {
+    var continueOnly = Boolean(opts && opts.continueOnly);
     if (sendButton.disabled || state.sending || state.summarizing || state.clearing || state.savingReplySettings || !state.currentRole) {
       return;
     }
 
-    var text = chatInput.value.trim();
-    if (!continueOnly && !text) {
+    var sendChannel = opts && opts.channel ? (opts.channel === "up" ? "up" : "down") : phoneMode.getChannel();
+    var rawInputText = opts && typeof opts.rawText === "string"
+      ? opts.rawText
+      : (continueOnly ? "" : chatInput.value);
+    var text = opts && typeof opts.text === "string"
+      ? opts.text
+      : (continueOnly ? "" : rawInputText.trim());
+    var attachmentIds = opts && Array.isArray(opts.attachmentIds)
+      ? opts.attachmentIds.slice()
+      : (!continueOnly && fileUploads ? fileUploads.prepareSend() : []);
+    if (attachmentIds === null) return;
+    if (!continueOnly && !text && !attachmentIds.length) {
       chatInput.focus();
       return;
+    }
+    if (!continueOnly && !text) text = "请查看本次上传的文件。";
+
+    if (sendChannel === "down") {
+      phoneMode.hideOfflineUnheard();
     }
 
     var role = state.currentRole;
@@ -1235,13 +1587,109 @@
     segmentedReplyToggle.disabled = true;
     if (segmented) setSegmentedWaiting(true);
 
-    if (!continueOnly) {
-      appendMessage("user", text);
+    desktopDrafts[sendChannel] = "";
+    if (!continueOnly && phoneMode.getChannel() === sendChannel) {
       chatInput.value = "";
       resizeChatInput();
     }
+
+    var optimisticUserNode = null;
+    if (!continueOnly) {
+      if (sendChannel === "up") {
+        optimisticUserNode = phoneMode.appendMessage("user", text, { scroll: true });
+      } else {
+        optimisticUserNode = appendMessage("user", text, phoneMode.getChannel() === "down");
+      }
+    }
+
     var streaming = role.stream_output === true;
-    var loadingRow = appendPendingReply(streaming, thinking);
+    var loadingRow = null;
+    var confirmedChannel = "";
+    var pendingStreamEvents = [];
+
+    if (sendChannel === "up") {
+      if (phoneMode.getDistance() === "far") phoneMode.setTyping(true);
+      else phoneMode.setNeutralPending(true);
+    } else if (!continueOnly && phoneMode.getDistance() === "near") {
+      loadingRow = appendPendingReply(streaming, thinking);
+    }
+
+    function confirmUpChannel() {
+      confirmedChannel = "up";
+      pendingStreamEvents = [];
+      if (loadingRow) {
+        loadingRow.remove();
+        loadingRow = null;
+      }
+      phoneMode.setNeutralPending(false);
+      phoneMode.setTyping(true);
+    }
+
+    function confirmDownChannel() {
+      if (confirmedChannel === "down") return;
+      confirmedChannel = "down";
+      phoneMode.setTyping(false);
+      phoneMode.setNeutralPending(false);
+      if (!loadingRow) loadingRow = appendPendingReply(streaming, thinking);
+      pendingStreamEvents.forEach(function (queued) {
+        loadingRow.update(queued);
+      });
+      pendingStreamEvents = [];
+    }
+
+    function applyCompletedMessage(data, isSegment) {
+      if (data && data.attachment_report && fileUploads) {
+        fileUploads.handleReport(data.attachment_report, true);
+      }
+      phoneMode.setTyping(false);
+      phoneMode.setNeutralPending(false);
+      if (data && data.distance) {
+        phoneMode.setDistance(data.distance);
+      }
+      if (isSegment) completedSegments += 1;
+      var msgId = data && data.message_id ? data.message_id : "";
+      if (!isSegment && data && data.segmented && completedSegments > 0 && (!msgId || offlineRenderedIds.has(msgId) || phoneMode.hasMessage(msgId))) {
+        if (loadingRow) {
+          loadingRow.remove();
+          loadingRow = null;
+        }
+        return;
+      }
+
+      var outChannel = data && data.channel === "up" ? "up" : "down";
+      if (outChannel === "up") {
+        if (loadingRow) {
+          loadingRow.remove();
+          loadingRow = null;
+        }
+        if (!msgId || !phoneMode.hasMessage(msgId)) {
+          var phoneRow = phoneMode.appendMessage("assistant", data.content || "", {
+            messageId: msgId,
+            sentAt: data.sent_at || "",
+            scroll: phoneMode.getChannel() === "up",
+          });
+          if (phoneRow) speechPlayback.completed(phoneRow, data);
+          if (phoneMode.getChannel() !== "up") phoneMode.notifyIncoming("up");
+        }
+        return;
+      }
+
+      var nearBottom = messageList.scrollHeight - messageList.scrollTop - messageList.clientHeight < 96;
+      if (loadingRow) {
+        loadingRow.finish(data);
+        loadingRow = null;
+      } else if (!msgId || !offlineRenderedIds.has(msgId)) {
+        var offlineRow = appendMessage("assistant", data.content || "", nearBottom && phoneMode.getChannel() === "down", data.reasoning_content || "", msgId);
+        if (offlineRow) speechPlayback.completed(offlineRow, data);
+      }
+      if (phoneMode.getChannel() === "down") {
+        if (nearBottom) scrollToBottom();
+      } else {
+        phoneMode.notifyIncoming("down");
+      }
+      loadRoleBackground(role, token, data.the_choice_of_emotion);
+    }
+
     var url = continueOnly ? API_CHARACTERS + "/" + encodeURIComponent(role.english_name) + "/continue" : API_CHAT;
     var options = {
       method: "POST",
@@ -1250,31 +1698,83 @@
       },
       body: JSON.stringify({
         english_name: role.english_name,
+        session_id: state.currentSessionId,
+        channel: sendChannel,
         message: continueOnly ? undefined : text,
         deep_thinking: thinking,
         recognition_time: state.recognitionTime,
         segmented_reply: continueOnly ? undefined : segmented,
+        world_event_enabled: worldEvents.enabled(),
+        attachment_ids: continueOnly ? undefined : attachmentIds,
       }),
       signal: controller.signal,
     };
-    var pending = streaming || segmented
-      ? streamRequest(url + "/stream", options, function (event) {
-          if (token !== state.viewToken) return;
-          var nearBottom = messageList.scrollHeight - messageList.scrollTop - messageList.clientHeight < 96;
-          if (event.type === "segment_start") {
-            if (!loadingRow) loadingRow = appendPendingReply(streaming, thinking);
-          } else if (event.type === "segment_done") {
-            loadingRow.finish(event);
-            loadingRow = null;
-            completedSegments += 1;
-            state.sessionDirty = true;
-            loadRoleBackground(role, token, event.the_choice_of_emotion);
-          } else if (loadingRow) {
-            loadingRow.update(event);
-          }
-          if (nearBottom) scrollToBottom();
-        })
-      : apiRequest(url, options);
+
+    var pending = streamRequest(url + "/stream", options, function (event) {
+      if (token !== state.viewToken) return;
+      if (event.type === "attachment_notice") {
+        if (fileUploads) fileUploads.handleReport(event, false);
+        return;
+      }
+      if (event.type === "route") {
+        if (event.distance) phoneMode.setDistance(event.distance);
+        var allowed = Array.isArray(event.allowed_channels) ? event.allowed_channels : [sendChannel];
+        if (allowed.length === 1 && allowed[0] === "up") {
+          confirmUpChannel();
+        } else if (allowed.length === 1 && allowed[0] === "down") {
+          confirmDownChannel();
+        } else if (!loadingRow && sendChannel === "down") {
+          loadingRow = appendPendingReply(streaming, thinking);
+        }
+        return;
+      }
+      if (event.type === "typing") {
+        confirmUpChannel();
+        return;
+      }
+      if (event.type === "channel") {
+        if (event.channel === "up") confirmUpChannel();
+        else confirmDownChannel();
+        return;
+      }
+      if (event.type === "segment_start") {
+        confirmedChannel = "";
+        pendingStreamEvents = [];
+        if (loadingRow) {
+          loadingRow.remove();
+          loadingRow = null;
+        }
+        if (sendChannel === "up") phoneMode.setNeutralPending(true);
+        return;
+      }
+      if (event.type === "segment_done") {
+        applyCompletedMessage(event, true);
+        state.sessionDirty = true;
+        confirmedChannel = "";
+        pendingStreamEvents = [];
+        return;
+      }
+      var nearBottom = messageList.scrollHeight - messageList.scrollTop - messageList.clientHeight < 96;
+      if (confirmedChannel === "up") {
+        return;
+      }
+      if (confirmedChannel === "down") {
+        if (!loadingRow) loadingRow = appendPendingReply(streaming, thinking);
+        loadingRow.update(event);
+        if (nearBottom && phoneMode.getChannel() === "down") scrollToBottom();
+        return;
+      }
+      if (event.type === "content") {
+        confirmDownChannel();
+        if (loadingRow) loadingRow.update(event);
+        if (nearBottom && phoneMode.getChannel() === "down") scrollToBottom();
+        return;
+      }
+      if (event.type === "start" || event.type === "tool_call" || event.type === "reasoning") {
+        pendingStreamEvents.push(event);
+      }
+    });
+
     pending
       .then(function (data) {
         if (
@@ -1285,13 +1785,9 @@
           return;
         }
 
-        var nearBottom = messageList.scrollHeight - messageList.scrollTop - messageList.clientHeight < 96;
-        if (loadingRow) loadingRow.finish(data);
-        loadingRow = null;
-        if (nearBottom) scrollToBottom();
+        applyCompletedMessage(data, false);
         // 只有模型成功回复并已写入后端归档，才标记有待总结的新轮次。
         state.sessionDirty = true;
-        loadRoleBackground(role, token, data.the_choice_of_emotion);
         refreshRoleState();
       })
       .catch(function (error) {
@@ -1306,18 +1802,49 @@
           return;
         }
 
-        if (loadingRow) loadingRow.remove();
+        phoneMode.setTyping(false);
+        phoneMode.setNeutralPending(false);
+        if (loadingRow) {
+          loadingRow.remove();
+          loadingRow = null;
+        }
+
+        if (error.code === "offline_unheard" && sendChannel === "down") {
+          if (optimisticUserNode && optimisticUserNode.parentNode) {
+            optimisticUserNode.remove();
+          }
+          chatEmpty.hidden = Boolean(messageList.querySelector(".message"));
+          desktopDrafts.down = rawInputText;
+          if (phoneMode.getChannel() === "down") {
+            chatInput.value = rawInputText;
+            resizeChatInput();
+          }
+          phoneMode.setDistance("far");
+          phoneMode.showOfflineUnheard({
+            text: text,
+            rawText: rawInputText,
+            attachmentIds: attachmentIds,
+          });
+          if (phoneMode.getChannel() === "down" && !mobileLayout.matches) chatInput.focus();
+          return;
+        }
+
         if (completedSegments) refreshRoleState();
         showToast(
           (completedSegments ? "回复中断，已保留说完的内容：" : continueOnly ? "继续说失败：" : "请求失败，本轮未发送成功：") + errorText(error),
           true
         );
-        if (!mobileLayout.matches) chatInput.focus();
+        var activeInCatch = document.activeElement;
+        if (!mobileLayout.matches && phoneMode.getChannel() === sendChannel && (!activeInCatch || activeInCatch === document.body || activeInCatch === chatInput)) {
+          chatInput.focus();
+        }
       })
       .finally(function () {
         if (state.controller === controller) {
           state.controller = null;
           state.sending = false;
+          phoneMode.setTyping(false);
+          phoneMode.setNeutralPending(false);
           setSegmentedWaiting(false);
           sendButton.disabled = false;
           summarizeButton.disabled = false;
@@ -1325,9 +1852,17 @@
           clearHistoryButton.disabled = false;
           rebuildMemoryButton.disabled = false;
           segmentedReplyToggle.disabled = state.savingReplySettings;
-          if (!mobileLayout.matches) chatInput.focus();
+          var activeInFinally = document.activeElement;
+          if (!mobileLayout.matches && phoneMode.getChannel() === sendChannel && (!activeInFinally || activeInFinally === document.body || activeInFinally === chatInput)) {
+            chatInput.focus();
+          }
         }
       });
+  }
+
+  function sendMessage(event, continueOnly) {
+    if (event) event.preventDefault();
+    dispatchChatSend({ continueOnly: Boolean(continueOnly) });
   }
 
   continueSayButton.addEventListener("click", function (event) { sendMessage(event, true); });
@@ -1336,9 +1871,9 @@
   }
   clearConfirmation.addEventListener("input", updateClearConfirmation);
   clearHistoryButton.addEventListener("click", function () {
-    if (!state.currentRole || state.sending || state.summarizing || state.clearing) return;
-    clearTarget = state.currentRole;
-    document.getElementById("clearHistoryTitle").textContent = "清空与「" + clearTarget.name + "」的聊天记录？";
+    if (!state.currentRole || state.loadingSession || state.creatingSession || state.sending || state.summarizing || state.clearing) return;
+    clearTarget = {role: state.currentRole, sessionId: state.currentSessionId};
+    document.getElementById("clearHistoryTitle").textContent = "清空「" + currentSessionName() + "」的聊天记录？";
     clearConfirmation.value = ""; clearError.textContent = ""; updateClearConfirmation();
     clearDialog.showModal(); clearConfirmation.focus();
   });
@@ -1347,8 +1882,10 @@
   clearForm.addEventListener("submit", function (event) {
     event.preventDefault();
     if (state.clearing || !clearTarget || clearConfirmation.value !== clearPhrase) return;
-    var role = clearTarget, token = state.viewToken;
+    if (state.currentRole !== clearTarget.role || state.currentSessionId !== clearTarget.sessionId) { clearDialog.close(); return; }
+    var role = clearTarget.role, token = state.viewToken;
     state.clearing = true; clearError.textContent = "";
+    speechPlayback.stop();
     clearConfirmation.disabled = true; cancelClearButton.disabled = true;
     confirmClearButton.disabled = true; confirmClearButton.textContent = "正在清空…";
     sendButton.disabled = continueSayButton.disabled = clearHistoryButton.disabled = summarizeButton.disabled = true;
@@ -1357,7 +1894,14 @@
     }).then(function (data) {
       if (token === state.viewToken && state.currentRole === role) {
         state.viewToken += 1; state.sessionDirty = false;
+        speechPlayback.setContext(role, state.currentSessionId);
+        offlineRenderedIds.clear();
+        desktopDrafts = { down: "", up: "" };
+        desktopScrollTop = { down: null, up: null };
+        phoneMode.onSessionCleared();
+        resetReplyReveals();
         resetHistoryPaging(); renderHistory(Array.isArray(data.messages) ? data.messages : []);
+        worldEvents.beginPolling(0);
       }
       clearDialog.close(); showToast(data.message || "聊天记录已清空");
     }).catch(function (error) { clearError.textContent = errorText(error); }).finally(function () {
@@ -1369,13 +1913,13 @@
 
   var rebuildDialog = document.getElementById('rebuildMemoryDialog');
   rebuildMemoryButton.addEventListener('click', function () {
-    if (!state.currentRole || state.sending || state.summarizing || state.clearing) return;
-    document.getElementById('rebuildMemoryTitle').textContent = '重新整理「' + state.currentRole.name + '」的记忆？';
+    if (!state.currentRole || state.loadingSession || state.creatingSession || state.sending || state.summarizing || state.clearing) return;
+    document.getElementById('rebuildMemoryTitle').textContent = '重新整理「' + currentSessionName() + '」的记忆？';
     rebuildDialog.showModal();
   });
   document.getElementById('cancelRebuildMemory').addEventListener('click', function () { rebuildDialog.close(); });
   document.getElementById('confirmRebuildMemory').addEventListener('click', function () {
-    if (!state.currentRole || state.sending || state.summarizing || state.clearing) return;
+    if (!state.currentRole || state.loadingSession || state.creatingSession || state.sending || state.summarizing || state.clearing) return;
     var role = state.currentRole, title = summaryOverlay.querySelector('.summary-overlay__title'), note = summaryOverlay.querySelector('.summary-overlay__note');
     var oldTitle = title.textContent, oldNote = note.textContent;
     rebuildDialog.close(); title.textContent = '正在整理记忆'; note.textContent = '正在根据已有记录重新生成记忆，请稍候。';
@@ -1396,6 +1940,7 @@
   }
 
   function refreshRoleState() {
+    resetReplyReveals();
     var role = state.currentRole, token = state.viewToken;
     if (!role) return;
     document.getElementById('externalMood').textContent = '平静';
@@ -1414,7 +1959,7 @@
   }
 
   document.getElementById('sendInnerVoiceButton').addEventListener('click', function () {
-    if (!state.currentRole || state.sending || state.summarizing || state.clearing) return;
+    if (!state.currentRole || state.loadingSession || state.creatingSession || state.sending || state.summarizing || state.clearing) return;
     var role = state.currentRole;
     var title = summaryOverlay.querySelector('.summary-overlay__title');
     var note = summaryOverlay.querySelector('.summary-overlay__note');
@@ -1435,17 +1980,17 @@
     });
   });
   document.getElementById('viewInnerVoiceButton').addEventListener('click', function () {
-    if (!state.currentRole || state.sending || state.summarizing || state.clearing) return;
-    window.open('/static/html/inner_voice.html?character=' + encodeURIComponent(state.currentRole.english_name), '_blank', 'noopener');
+    if (!state.currentRole || state.loadingSession || state.creatingSession || state.sending || state.summarizing || state.clearing) return;
+    window.open('/static/html/inner_voice.html?character=' + encodeURIComponent(state.currentRole.english_name) + '&session_id=' + encodeURIComponent(state.currentSessionId), '_blank', 'noopener');
   });
 
   document.getElementById('viewTrueStateButton').addEventListener('click', function () {
-    if (!state.currentRole || state.sending || state.summarizing || state.clearing) return;
-    var role = state.currentRole;
+    if (!state.currentRole || state.loadingSession || state.creatingSession || state.sending || state.summarizing || state.clearing) return;
+    var role = state.currentRole, sessionId = state.currentSessionId;
     window.SoulHavenReveal().then(function (accepted) {
-      if (!accepted || state.currentRole !== role) return;
-      try { sessionStorage.setItem('soulhaven-state-consent:' + role.english_name, String(Date.now())); } catch (ignore) {}
-      location.href = '/static/html/true_state.html?character=' + encodeURIComponent(role.english_name);
+      if (!accepted || state.currentRole !== role || state.currentSessionId !== sessionId) return;
+      try { sessionStorage.setItem('soulhaven-state-consent:' + role.english_name + ':' + state.currentSessionId, String(Date.now())); } catch (ignore) {}
+      location.href = '/static/html/true_state.html?character=' + encodeURIComponent(role.english_name) + '&session_id=' + encodeURIComponent(state.currentSessionId);
     });
   });
 
@@ -1503,14 +2048,14 @@
       "/summarize";
 
     try {
-      if (navigator.sendBeacon && navigator.sendBeacon(url)) {
+      if (navigator.sendBeacon && navigator.sendBeacon(sessionUrl(url))) {
         return;
       }
     } catch (error) {
       // sendBeacon 不可用时退回 keepalive fetch。
     }
 
-    fetch(url, {
+    fetch(sessionUrl(url), {
       method: "POST",
       keepalive: true,
     }).catch(function () {
@@ -1635,6 +2180,7 @@
     var selectedWorld = availableWorlds.find(function (world) { return world.id === roleWorld.value; });
     if (!selectedWorld) { createRoleError.textContent = "请等待世界观列表加载，或关闭窗口后重试。"; createRoleError.hidden = false; return; }
     if (!embeddingEnabled.checked && selectedWorld.directory.length && selectedWorld.details.length && !window.confirm("未配置记忆模型，角色无法检索该世界观的详细资料，可能忽略其中的信息。建议启用记忆模型。仍要创建吗？")) return;
+    if (!embeddingEnabled.checked && userDetailedKnowledge.value.trim() && !window.confirm("未启用记忆模型，详细认识会保存，但角色暂时无法检索。仍要创建吗？")) return;
     createRoleError.textContent = "";
     setCreateSubmitting(true);
 
@@ -1658,11 +2204,15 @@
       hometown: hometown.value.trim(),
       current_location: currentLocation.value.trim(),
       initial_relationship: initialRelationship.value.trim(),
+      user_basic_knowledge: userBasicKnowledge.value.trim(),
+      user_detailed_knowledge: userDetailedKnowledge.value.trim(),
       dialogue_examples: [dialogueExamples.value.trim()].concat(dialogueLines).filter(Boolean).join("\n\n"),
       speaking_style: speakingStyle.value.trim(),
       personality_traits: personalityTraits.value.trim(),
+      precise_design: characterCreation.precision(),
+      voice_record_id: characterCreation.voiceId(),
       provider: selectedProvider,
-      temperature: Number(temperature.value),
+      temperature: temperature.value.trim() === "" ? 0.7 : Number(temperature.value),
       stream_output: createRoleForm.elements.stream_output.value === "on",
       model: modelName.value.trim(),
       api_key: selectedProvider === "ollama" ? "" : apiKey.value.trim(),
@@ -1731,19 +2281,6 @@
 
   chatInput.addEventListener("input", resizeChatInput);
 
-  chatInput.addEventListener("paste", function (event) {
-    var clipboard = event.clipboardData;
-    if (!clipboard) return;
-
-    var hasFile = clipboard.files.length > 0 || Array.from(clipboard.items).some(function (item) {
-      return item.kind === "file";
-    });
-    if (!hasFile) return;
-
-    if (!clipboard.getData("text/plain")) event.preventDefault();
-    showToast("图片和文件的上传与解析功能还在开发中。");
-  });
-
   chatInput.addEventListener("keydown", function (event) {
     if (
       event.key === "Enter" &&
@@ -1756,6 +2293,10 @@
     }
   });
 
+  window.SoulSessionTransfer.init({state: state, apiRequest: apiRequest, apiCharacters: API_CHARACTERS,
+    currentSessionName: currentSessionName, showRole: showRole, showToast: showToast, errorText: errorText});
+  fileUploads = window.SoulFileUpload.init({input: chatInput, form: chatForm, showToast: showToast,
+    isBusy: function () { return state.loadingSession || state.sending || state.summarizing || state.clearing || state.creatingSession; }});
   setDeepThinking(readStoredDeepThinking(), false);
   setRecognitionTime(readStoredRecognitionTime(), false);
   updateEmbeddingFields(true);
@@ -1765,7 +2306,7 @@
   loadCharacters().then(function () {
     if (!requestedRole) return;
     var role = state.characters.find(function (item) { return item.english_name === requestedRole; });
-    if (role) showRole(role);
+    if (role) showRole(role, pageUrl.searchParams.get('session_id') || 'default');
     else showToast('这个角色暂时无法打开，请从左侧重新选择。', true);
   });
   if (pageUrl.searchParams.get("create") === "1") {

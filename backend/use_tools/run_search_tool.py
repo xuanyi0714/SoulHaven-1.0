@@ -1,4 +1,6 @@
-"""搜索候选、抓取和模型筛选。只有选中的正文进入聊天上下文。"""
+"""搜索候选、抓取和模型筛选。只有选中的正文进入聊天上下文。
+兼容参数名 character/working 在对话链路中表示 ChatSession；共用配置由所属角色提供。
+"""
 
 import json
 from typing import Any

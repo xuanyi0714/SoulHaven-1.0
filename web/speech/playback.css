@@ -1,0 +1,13 @@
+.speech-toolbar { display:flex; flex:0 0 auto; align-items:center; gap:6px; margin-left:auto; min-width:0; }
+.speech-toolbar button, .speech-message { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:34px; padding:6px 10px; border:1px solid #bcb0d5; border-radius:999px; color:#5c4785; background:#fdfbff; cursor:pointer; font:inherit; font-size:12px; line-height:1.5; }
+.speech-toolbar button svg, .speech-message svg { width:17px; height:17px; flex:0 0 auto; }
+.speech-toolbar button[aria-pressed="true"] { color:#fff; border-color:#72559d; background:#72559d; }
+.speech-toolbar button:disabled, .speech-message:disabled { color:#81838b; border-color:#d6d7dc; background:#f0f0f3; cursor:default; }
+.speech-toolbar button:focus-visible, .speech-message:focus-visible { outline:2px solid #8067aa; outline-offset:3px; }
+.speech-message-controls { display:flex; flex-wrap:wrap; margin-top:10px; padding-top:8px; border-top:1px solid #e5dfed; white-space:normal; }
+.speech-message { border-color:#d5cce3; background:#f7f3fc; padding:4px 9px; min-height:30px; max-width:100%; overflow-wrap:anywhere; }
+.speech-message.is-speaking { color:#fff; background:#72559d; border-color:#72559d; }
+.speech-status { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.speech-toolbar [hidden] { display:none!important; }
+@media (max-width:900px) { .speech-toolbar { order:0; margin-left:0; } }
+@media (max-width:500px) { #speechAutoToggle > span { display:none; } .speech-toolbar button { padding:6px; min-width:36px; min-height:36px; } .speech-message { min-height:36px; } }

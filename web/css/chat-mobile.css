@@ -4,7 +4,7 @@
   display: none;
 }
 
-@media (max-width: 900px) and (pointer: coarse) {
+@media (max-width: 600px), (max-width: 900px) and (pointer: coarse) {
   body { overflow: hidden; }
 
   .app {

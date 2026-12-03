@@ -21,12 +21,12 @@ class Ollama:
         temperature: 生成温度，范围通常为 0 到 2。
     """
 
-    def __init__(self, model: str, temperature: float = 0.8) -> None:
+    def __init__(self, model: str, temperature: float = 0.7) -> None:
         """保存 Ollama 连接参数。
 
         Args:
             model: Ollama 模型名称，不能为空。
-            temperature: 生成温度，默认 0.8。
+            temperature: 生成温度，默认 0.7。
 
         Returns:
             None。

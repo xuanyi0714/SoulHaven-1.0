@@ -6,3 +6,4 @@ langchain-openai==1.7.2
 langchain-anthropic==1.7.6
 chromadb==1.5.9
 Pillow==13.0.0
+requests==2.34.2

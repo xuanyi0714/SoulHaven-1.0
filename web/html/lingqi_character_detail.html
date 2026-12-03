@@ -4,20 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="角色档案">
-  <title>角色档案 · 灵栖</title>
+  <title>角色档案 · 灵栖 2.0</title>
   <link rel="icon" href="/static/pictures/favicon.png">
   <link rel="stylesheet" href="/static/css/character_detail.css">
-  <script src="/static/js/character_detail.js" defer></script>
+  <link rel="stylesheet" href="/static/character-creation/fields.css?v=20261115">
+  <script src="/static/character-creation/precision.js?v=20261115" defer></script>
+  <script src="/static/js/character_detail.js?v=20261115-precision" defer></script>
   <link rel="stylesheet" href="/static/css/entrance-skip.css">
   <script src="/static/js/skip-entrance.js" defer></script>
   <script src="/static/js/media.js" defer></script>
   <script src="/static/js/group-chat.js" defer></script>
+  <link rel="stylesheet" href="/static/css/navigation.css?v=20261114-flex">
 </head>
 <body>
   <div class="wallpaper" id="wallpaper" aria-hidden="true"></div>
-  <header class="topbar">
-    <a class="brand" href="/">灵栖 <span>✦</span></a>
-    <nav aria-label="主导航"><a href="/">首页</a><a href="/characters.html" aria-current="page">角色档案</a><a href="/chat.html">角色私聊</a><a href="#group-chat" data-group-chat>角色群聊</a></nav>
+  <header class="topbar site-navigation">
+    <a class="brand site-navigation__brand" href="/">灵栖 <span>✦</span></a>
+    <nav class="site-navigation__links" aria-label="主导航">
+      <a href="/">首页</a><a href="/characters.html" aria-current="page">角色档案</a><a href="/chat.html">角色私聊</a><a href="#group-chat" data-group-chat>角色群聊</a><a href="/static/html/world.html">世界设定</a><a href="/static/html/voice-design.html">声音设计</a>
+    </nav>
   </header>
   <main class="layout">
     <section class="profile" aria-labelledby="profileName">

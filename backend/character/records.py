@@ -8,8 +8,8 @@ from pathlib import Path
 from backend.character.state import state_path
 
 
-def folders(root, name):
-    path = state_path(root, name)
+def folders(root, name, session_id="default"):
+    path = state_path(root, name, session_id)
     if path is None:
         raise ValueError("角色目录不存在或路径无效")
     result = []
@@ -54,6 +54,6 @@ def record_affection(root, character, old, reason=None):
     new = character.state["affection_level"]
     if old == new:
         return
-    _, directory = folders(root, character.english_name)
+    _, directory = folders(root, character.english_name, character.session_id)
     reason = reason or character.state.get("affection_reason", "")
     write_record(directory, {"old": old, "new": new}, f"# 好感度变化\n\n{old:g} -> {new:g}\n\n原因：{reason}\n")

@@ -24,7 +24,7 @@ class Other(OpenAICompatibleProvider):
         base_url: str,
         model: str,
         api_key: str,
-        temperature: float = 0.8,
+        temperature: float = 0.7,
     ) -> None:
         """保存自定义 OpenAI 兼容接口参数。
 
@@ -32,7 +32,7 @@ class Other(OpenAICompatibleProvider):
             base_url: 接口地址，不能为空。
             model: 模型名称，不能为空。
             api_key: API Key，不能为空。
-            temperature: 生成温度，默认 0.8。
+            temperature: 生成温度，默认 0.7。
 
         Returns:
             None。
